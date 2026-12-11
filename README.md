@@ -1,0 +1,24 @@
+# BA-55
+
+A bassline plugin in the spirit of the Erica Synths Bassline DB-01, by **swtdr34mz** – the sound core of the
+BA-55 FM-1 mod (the very same C files, in `dsp/`) as a VST3 / AU / LV2 plugin and a standalone app.
+
+- **The voice**: one VCO (triangle, saw, square) with sub and noise, BBD detune, overdrive, an aggressive 12 dB
+  LP/BP filter that self-oscillates, a VCA that can drone, an LFO with ten shapes.
+- **The sequencer**: 64 steps (four bars of 16) with note, gate, accent, slide, a mod track to the cutoff, a pitch
+  envelope and a chance per step; last step, play modes, shuffle, scales, random patterns, an arpeggiator.
+  It follows the DAW's transport while the DAW plays, and runs on its own (PLAY) while it is stopped.
+- **On top**: GROOVE (kick, drums and a pumping sidechain in ten styles), 12 filterbank effects and a reverb.
+
+Formats: Windows VST3 · Mac VST3, AU, Standalone with installer · Linux VST3, LV2, Standalone.
+
+Unofficial and independent – not affiliated with Erica Synths.
+
+## Build
+
+    cmake -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --config Release
+
+The panel's picture and the tests: `-DBA_TOOLS=ON`, then `ba_render out.png` and `ba_ui_test`.
+
+Licence: MPL-2.0.
