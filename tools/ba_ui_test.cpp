@@ -127,6 +127,37 @@ int main()
         check(pk > 0.003f, "a long release really rings (1 s after the key)");
     }
     {
+        /* turning CUTOFF, RESONANCE, DRIVE fast while a note holds: no zipper, no clicks (the knobs move in steps) */
+        auto rough = [](bool turn) {
+            BaProcessor proc;
+            proc.setCurrentProgram(0);
+            proc.setValue(P_RESON, 70.0f);
+            proc.prepareToPlay(48000.0, 64);
+            juce::AudioBuffer<float> buf(2, 64);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 36, (juce::uint8)100), 0);
+            buf.clear(); proc.processBlock(buf, midi);
+            midi.clear();
+            double hf = 0.0, all = 0.0;
+            float x1 = 0.0f, x2 = 0.0f;
+            for (int b = 0; b < 1500; ++b) {
+                const int s = (b / 4) % 120, v = s < 60 ? 30 + s : 150 - s;   /* a knob swept up and down, step by step */
+                if (turn) { proc.setValue(P_CUTOFF, (float)v); proc.setValue(P_DRIVE, (float)(v - 30)); }
+                else { proc.setValue(P_CUTOFF, 60.0f); proc.setValue(P_DRIVE, 30.0f); }
+                buf.clear(); proc.processBlock(buf, midi);
+                for (int i = 0; i < 64; ++i) {
+                    const float x = buf.getSample(0, i), d = x - 2.0f * x1 + x2;
+                    if (b > 100) { hf += (double)d * d; all += (double)x * x; }
+                    x2 = x1; x1 = x;
+                }
+            }
+            return hf / juce::jmax(1e-12, all);
+        };
+        const double still = rough(false), turned = rough(true);
+        std::printf("    harshness: still %.5f, turned %.5f\n", still, turned);
+        check(turned < still * 1.6 + 0.002, "turning CUTOFF/DRIVE: no zipper or clicks");
+    }
+    {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */
         BaProcessor proc;
         proc.setCurrentProgram(0);

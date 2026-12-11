@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- CUTOFF, RESONANCE and DRIVE glide instead of stepping: smooth sweeps without zipper noise
 - The name as a neon logo, lit in the panel's cyan
 - WEIGHT: more low end under the bass; EXCITE: overtones so the bass reads on laptop and phone speakers
 - A fuller bass: SUB keeps more of the fundamental, ACCENT bites harder, the GROOVE's drums leave room for the bass

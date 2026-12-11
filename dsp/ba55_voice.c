@@ -204,6 +204,19 @@ static void voice_render(ba_engine *e, float *out, int n)
         int j, c = n - i < 8 ? n - i : 8;
         float lfo = lfo_step(e, c), pitch, f1, inc1, inc2, cut, res, r, g = 0.0f, comp = 1.0f, mixg;
         float det = e->u_det, dmix, drate, ddep, dbase, drv = e->u_drive, drv_g, amp_base;
+#ifdef BA_EXTERNAL_DRUMS
+        /* (Plugin: die Regler kommen in Stufen - sie gleiten in ~8 ms, kein Zipper, kein Knistern) */
+        if (!e->s_on) {
+            e->s_cut = e->u_cut;
+            e->s_res = e->u_res;
+            e->s_drv = e->u_drive;
+            e->s_on = 1;
+        }
+        e->s_cut += (e->u_cut - e->s_cut) * 0.0028f * (float)c;
+        e->s_res += (e->u_res - e->s_res) * 0.0028f * (float)c;
+        e->s_drv += (e->u_drive - e->s_drv) * 0.0028f * (float)c;
+        drv = e->s_drv;
+#endif
         /* Glide / Slide und PITCH ENV, einmal pro Stück */
         e->pitch = e->pitch_to + (e->pitch - e->pitch_to) * e->glide_coef;
         e->pe *= e->pe_coef;
@@ -226,8 +239,8 @@ static void voice_render(ba_engine *e, float *out, int n)
         /* das Filter: Cutoff, Hüllkurve, ACCENT, MOD-Spur, LFO */
 #ifdef BA_EXTERNAL_DRUMS
         /* (Plugin: ACCENT beißt mehr - das Acid-Quietschen) */
-        cut = e->u_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.45f;
-        res = ba_clamp(e->u_res + e->acc * 0.07f, 0.0f, 1.0f);
+        cut = e->s_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.45f;
+        res = ba_clamp(e->s_res + e->acc * 0.07f, 0.0f, 1.0f);
 #else
         cut = e->u_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.35f;
         res = ba_clamp(e->u_res + e->acc * 0.04f, 0.0f, 1.0f);
