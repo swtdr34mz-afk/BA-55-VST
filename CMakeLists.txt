@@ -61,7 +61,9 @@ juce_add_plugin(BA55
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     LV2URI "https://github.com/swtdr34mz-afk/BA-55-VST"
-    MICROPHONE_PERMISSION_ENABLED FALSE)
+    MICROPHONE_PERMISSION_ENABLED FALSE
+    BLUETOOTH_PERMISSION_ENABLED TRUE
+    BLUETOOTH_PERMISSION_TEXT "BA-55 uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
 set(BA_DATA fonts/Michroma-Regular.ttf fonts/FiraSans-SemiBold.ttf res/swtdr34mz-tag.png)
 juce_add_binary_data(BAData SOURCES ${BA_DATA})
