@@ -65,7 +65,7 @@ juce_add_plugin(BA55
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "BA-55 uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
-set(BA_DATA fonts/Michroma-Regular.ttf fonts/FiraSans-SemiBold.ttf res/swtdr34mz-tag.png)
+set(BA_DATA fonts/Michroma-Regular.ttf fonts/FiraSans-SemiBold.ttf fonts/Monoton-Regular.ttf res/swtdr34mz-tag.png)
 juce_add_binary_data(BAData SOURCES ${BA_DATA})
 # the GROOVE's drums: the LXR engine of OpenElixir-02 v1.4 (lxr/, GPL-3.0), its own C files built for a computer
 file(GLOB LXR_SOURCES lxr/src/DSPAudio/*.c lxr/src/MIDI/*.c)

@@ -101,6 +101,7 @@ Fonts &Fonts::get()
         fonts = new Fonts();
         fonts->wide = juce::Typeface::createSystemTypefaceFor(BinaryData::MichromaRegular_ttf, BinaryData::MichromaRegular_ttfSize);
         fonts->semi = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize);
+        fonts->neon = juce::Typeface::createSystemTypefaceFor(BinaryData::MonotonRegular_ttf, BinaryData::MonotonRegular_ttfSize);
     }
     return *fonts;
 }
@@ -1391,18 +1392,51 @@ void Panel::paintBackground(juce::Graphics &g, const BgData &D)
             g.fillPath(t);
         }
     }
-    /* the name */
+    /* the name: neon tubes (Monoton), lit in the one light colour; standing off the panel, glowing on it */
     {
-        auto f = F.print(56.0f).withExtraKerningFactor(0.5f);
+        auto f = juce::Font(juce::FontOptions(F.neon).withHeight(116.0f)).withExtraKerningFactor(0.05f);
         juce::GlyphArrangement ga;
         ga.addLineOfText(f, "BA-55", 0.0f, 0.0f);
         juce::Path tp;
         ga.createPath(tp);
         auto tb = tp.getBounds();
-        auto tr = juce::AffineTransform::translation(-tb.getCentreX(), -tb.getCentreY()).translated(PX(1253), PY(308));
-        g.setColour(ink(0.96f));
-        g.fillPath(tp, tr);
-        g.strokePath(tp, juce::PathStrokeType(2.2f), tr);
+        tp.applyTransform(juce::AffineTransform::translation(-tb.getCentreX(), -tb.getCentreY()).translated(PX(1253), PY(300)));
+        const auto box = tp.getBounds().expanded(44.0f);
+        /* a soft copy of the tubes: drawn small, blurred, laid on stretched (a wide glow costs little that way) */
+        auto soft = [&](const juce::Path &p, float down, int radius, juce::Point<float> off) {
+            const int w = juce::jmax(4, (int)(box.getWidth() / down)), h = juce::jmax(4, (int)(box.getHeight() / down));
+            juce::Image im(juce::Image::SingleChannel, w, h, true, juce::SoftwareImageType());
+            {
+                juce::Graphics gg(im);
+                gg.setColour(juce::Colours::white);
+                gg.fillPath(p, juce::AffineTransform::translation(off.x - box.getX(), off.y - box.getY()).scaled(1.0f / down));
+            }
+            juce::ImageConvolutionKernel k(radius * 2 + 1);
+            k.createGaussianBlur((float)radius);
+            k.applyToImage(im, im, im.getBounds());
+            return im;
+        };
+        auto lay = [&](const juce::Image &im, juce::Colour c) {
+            g.setColour(c);
+            g.drawImage(im, box, juce::RectanglePlacement::stretchToFit, true);
+        };
+        lay(soft(tp, 3.0f, 2, { 3.0f, 6.0f }), Colour(0x99000000));          /* the tubes' shadow on the panel */
+        lay(soft(tp, 4.0f, 6, {}), LIT.withAlpha(0.6f));                      /* light thrown on the panel */
+        lay(soft(tp, 2.0f, 3, {}), LIT.withAlpha(0.85f));                     /* the halo round the glass */
+        /* the glass: cyan at the rim, hot near-white at the core; neon is never quite even along a tube */
+        g.setColour(LIT.withMultipliedBrightness(0.9f));
+        g.fillPath(tp);
+        {
+            juce::ColourGradient cg(Colour(0xffe9fdff), box.getX(), 0.0f, Colour(0xffc9f7ff), box.getRight(), 0.0f, false);
+            cg.addColour(0.27, Colour(0xfff7ffff));
+            cg.addColour(0.55, Colour(0xffbff4ff));
+            cg.addColour(0.81, Colour(0xffeefdff));
+            g.setGradientFill(cg);
+            g.setOpacity(0.72f);
+            g.fillPath(tp, juce::AffineTransform::scale(1.0f, 0.985f, box.getCentreX(), box.getCentreY()));
+            g.setOpacity(1.0f);
+        }
+        lay(soft(tp, 1.0f, 1, {}), Colour(0x55ffffff));                       /* the bloom of the core */
     }
     /* the D.scales: a fine comb all round, longer ticks every 29 degrees */
     for (auto &s : D.scales) {

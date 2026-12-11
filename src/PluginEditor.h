@@ -16,7 +16,7 @@ namespace ba_ui {
 void waitForPictures();
 
 struct Fonts {
-    juce::Typeface::Ptr wide, semi;
+    juce::Typeface::Ptr wide, semi, neon;
     static Fonts &get();
     static void release();
     juce::Font print(float h) const;            /* the panel's wide print (Michroma) */

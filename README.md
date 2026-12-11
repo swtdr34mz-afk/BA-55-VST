@@ -26,3 +26,5 @@ Licence: GPL-3.0 (the LXR engine in `lxr/` is GPL-3.0; see `lxr/NOTICE.md`). BA-
 `src/` were MPL-2.0 and are used here under the GPL-3.0 (MPL-2.0 allows that).
 
 "Erica Synths" and "LXR" are names of Erica Synths; this plugin is not affiliated with or approved by them.
+
+Fonts: Michroma, Fira Sans and Monoton (SIL Open Font License, see fonts/).
