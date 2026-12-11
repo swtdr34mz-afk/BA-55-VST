@@ -9,6 +9,8 @@
 #include "../src/PluginEditor.h"
 #include "../src/WindowSize.h"
 #include <cstdlib>
+#include <memory>
+#include <vector>
 #include <cmath>
 #include <cstdio>
 
@@ -161,6 +163,38 @@ int main()
         proc.play();
         float pk = run(proc, 150);
         check(pk > 0.05f, "GROOVE: the drums play with the pattern");
+    }
+    {
+        /* the LXR drums: two BA-55 side by side each play their own groove (the engine's state swapped per instance):
+           an instance next to another one sounds exactly as it does alone */
+        auto make = [](int style) {
+            auto p = std::make_unique<BaProcessor>();
+            p->setCurrentProgram(0);
+            p->setValue(ba::G_ON, 1.0f);
+            p->setValue(ba::G_STYLE, (float)style);
+            p->prepareToPlay(48000.0, 512);
+            p->play();
+            return p;
+        };
+        std::vector<float> alone, beside;
+        juce::AudioBuffer<float> buf(2, 512), other(2, 512);
+        juce::MidiBuffer midi;
+        {
+            auto a = make(2);
+            for (int b = 0; b < 120; ++b) { buf.clear(); a->processBlock(buf, midi); alone.insert(alone.end(), buf.getReadPointer(0), buf.getReadPointer(0) + 512); }
+        }
+        {
+            auto a = make(2), b2 = make(5);
+            for (int b = 0; b < 120; ++b) {
+                buf.clear(); a->processBlock(buf, midi);
+                beside.insert(beside.end(), buf.getReadPointer(0), buf.getReadPointer(0) + 512);
+                other.clear(); b2->processBlock(other, midi);
+            }
+        }
+        float diff = 0.0f, pk = 0.0f;
+        for (size_t i = 0; i < alone.size(); ++i) { diff = std::max(diff, std::abs(alone[i] - beside[i])); pk = std::max(pk, std::abs(alone[i])); }
+        std::printf("    LXR groove: peak %.3f, two instances differ by %.6f\n", pk, diff);
+        check(pk > 0.05f && diff < 1e-6f, "LXR drums: each instance its own engine (two side by side = alone)");
     }
     {
         /* a patch file written and read back */

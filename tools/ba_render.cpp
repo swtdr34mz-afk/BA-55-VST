@@ -12,6 +12,24 @@ int main(int argc, char **argv)
     int prog = argc > 2 ? juce::String(argv[2]).getIntValue() : 0;
     float scale = argc > 3 ? juce::String(argv[3]).getFloatValue() : 1.0f;
     bool lit = argc > 4 && juce::String(argv[4]).getIntValue() != 0;
+    if (out.endsWithIgnoreCase(".wav")) {             /* ba_render demo.wav [patch] [seconds] [groove style]: the sound */
+        BaProcessor proc;
+        proc.setCurrentProgram(prog);
+        if (argc > 4) { proc.setValue(ba::G_ON, 1.0f); proc.setValue(ba::G_STYLE, juce::String(argv[4]).getFloatValue()); }
+        proc.prepareToPlay(44100.0, 512);
+        proc.play();
+        const int blocks = (int)(scale * 44100.0f / 512.0f);
+        juce::AudioBuffer<float> all(2, blocks * 512), buf(2, 512);
+        juce::MidiBuffer midi;
+        for (int b = 0; b < blocks; ++b) { buf.clear(); proc.processBlock(buf, midi); for (int c = 0; c < 2; ++c) all.copyFrom(c, b * 512, buf, c, 0, 512); }
+        juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
+        f.deleteFile();
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::AudioFormatWriter> w(wav.createWriterFor(new juce::FileOutputStream(f), 44100.0, 2, 16, {}, 0));
+        if (w) w->writeFromAudioSampleBuffer(all, 0, all.getNumSamples());
+        std::cout << "wrote " << out << "\n";
+        return 0;
+    }
     {
         BaProcessor proc;
         proc.setCurrentProgram(prog);

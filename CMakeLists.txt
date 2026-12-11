@@ -65,10 +65,23 @@ juce_add_plugin(BA55
 
 set(BA_DATA fonts/Michroma-Regular.ttf fonts/FiraSans-SemiBold.ttf res/swtdr34mz-tag.png)
 juce_add_binary_data(BAData SOURCES ${BA_DATA})
-set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Toggle.cpp dsp/ba55_core.c)
+# the GROOVE's drums: the LXR engine of OpenElixir-02 v1.4 (lxr/, GPL-3.0), its own C files built for a computer
+file(GLOB LXR_SOURCES lxr/src/DSPAudio/*.c lxr/src/MIDI/*.c)
+list(APPEND LXR_SOURCES lxr/src/initKit.c lxr/host/lxr_host.c)
+set(LXR_INCLUDES lxr/host lxr/inc lxr/inc/Soundengine lxr/inc/Soundengine/DSPAudio lxr/inc/Soundengine/DSPAudio/FX
+    lxr/inc/Soundengine/MIDI lxr/inc/Soundengine/Sequencer)
+if(MSVC)
+    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "/w")
+else()
+    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fno-strict-aliasing")
+endif()
+set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Toggle.cpp src/LxrGroove.cpp
+    dsp/ba55_core.c ${LXR_SOURCES})
+set(BA_DEFS LXR_HOST=1 __fp16=float BA_EXTERNAL_DRUMS=1)
 
 target_sources(BA55 PRIVATE ${BA_SOURCES})
-target_include_directories(BA55 PRIVATE dsp src)
+target_include_directories(BA55 PRIVATE dsp src ${LXR_INCLUDES})
+target_compile_definitions(BA55 PRIVATE ${BA_DEFS})
 target_compile_definitions(BA55 PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -96,8 +109,8 @@ if(BA_TOOLS)
     foreach(t ba_render ba_ui_test)
         juce_add_console_app(${t} PRODUCT_NAME "${t}")
         target_sources(${t} PRIVATE tools/${t}.cpp ${BA_SOURCES})
-        target_include_directories(${t} PRIVATE dsp src)
-        target_compile_definitions(${t} PRIVATE ${BA_TOOL_DEFS})
+        target_include_directories(${t} PRIVATE dsp src ${LXR_INCLUDES})
+        target_compile_definitions(${t} PRIVATE ${BA_TOOL_DEFS} ${BA_DEFS})
         target_link_libraries(${t} PRIVATE BAToolData juce::juce_audio_utils juce::juce_recommended_config_flags)
     endforeach()
 endif()

@@ -5,3 +5,4 @@
 - A panel after the hardware: seven-lobed knobs, chrome toggles, a 14-segment display, 16 step buttons lit from inside.
 - The sequencer follows the DAW's transport (with shuffle) and runs on its own clock while the DAW is stopped.
 - 16 factory patches, patch files (sound, pattern, groove), the window's size kept.
+- GROOVE's drums played by the LXR sound engine of OpenElixir-02 v1.4 (licence: GPL-3.0).

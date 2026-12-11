@@ -13,7 +13,11 @@
 
 ## This repo
 - Start with HANDOFF.md.
-- `dsp/` is the FM-1 mod's sound core (swtdr34mz-afk/BA-55, `dsp/`), copied unchanged: fix sound bugs there and copy
-  them over, so the firmware and the plugin stay the same instrument.
+- `dsp/` is the FM-1 mod's sound core (swtdr34mz-afk/BA-55, `dsp/`), copied over; the only addition here is the
+  `BA_EXTERNAL_DRUMS` hook (inert in the firmware). Fix sound bugs in the firmware repo and copy them over.
+- `lxr/`: the LXR engine of OpenElixir-02 v1.4 (tunefish777/openelixir-02, tag v1.4), its C files unchanged but
+  `inc/Soundengine/config.h` (no memory sections on a computer); `lxr/host/` is ours (HAL stand-ins, the API).
+  `src/LxrGroove.cpp` plays the GROOVE's hits on it and swaps the engine's globals per plugin instance.
+- Licence GPL-3.0 (because of lxr/).
 - `tools/ba_ui_test.cpp` (tests) and `tools/ba_render.cpp` (the panel as a PNG): `cmake -B build-tools -DBA_TOOLS=ON`.
 - While the repo is private only Linux builds (the Actions minutes); Windows and the Mac come with it being public.

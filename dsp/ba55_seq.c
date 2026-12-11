@@ -426,6 +426,11 @@ void ba_render(ba_engine *e, float *l, float *r, int n)
         l[i] = ba_soft(l[i] * 0.9f);
         r[i] = ba_soft(r[i] * 0.9f);
     }
+#ifdef BA_EXTERNAL_DRUMS
+    if (e->gv && e->drum_render)         /* (im Plugin: die Drums klingen auch nach dem Ausschalten aus) */
+        groove_render(e, l, r, n);
+    else
+#endif
     if (e->gv && (e->gv->on || e->gqn))  /* GROOVE: die Pumpe und die Drums (ab hier stereo: die Hats leicht verteilt) */
         groove_render(e, l, r, n);
     else

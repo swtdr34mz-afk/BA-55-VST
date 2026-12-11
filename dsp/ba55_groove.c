@@ -163,9 +163,98 @@ static void groove_fire(ba_engine *e, int step)
     }
 }
 
+
+#ifdef BA_EXTERNAL_DRUMS
+void ba_groove_style_info(int style, float *ktune, float *kdec, float *kclick, float *kdrive, int *snare, int *perc)
+{
+    const style_t *st = &STYLES[style < 0 ? 0 : style >= BA_NSTYLES ? BA_NSTYLES - 1 : style];
+    *ktune = st->ktune; *kdec = st->kdec; *kclick = st->kclick; *kdrive = st->kdrive;
+    *snare = st->snare; *perc = st->perc;
+}
+/* (nur im Plugin) ein Step für die andere Engine: dieselbe Wahl der Schläge wie groove_fire (mit VAR), sie bekommt die
+ * Schläge; 1, wenn eine Kick dabei ist (die Sidechain) */
+static int groove_fire_ext(ba_engine *e, int step)
+{
+    const ba_groove *g = e->gv;
+    const style_t *st = &STYLES[grv_style(e)];
+    ba_drums *d = &e->dr;
+    float var = (float)g->var / 127.0f;
+    int k = lane_char(st->k[step]), s = lane_char(st->s[step]), h = lane_char(st->h[step]);
+    int o = lane_char(st->o[step]), p = lane_char(st->p[step]);
+    static const float VEL[5] = {0.0f, 0.35f, 0.75f, 1.0f, 0.7f};
+    if (var > 0.01f) {
+        float r = grv_rnd(d);
+        if (!h && r < var * 0.35f)
+            h = 1;
+        else if (h && r > 1.0f - var * 0.15f)
+            h = 4;
+        if (step >= 28 && !s && grv_rnd(d) < var * 0.8f)
+            s = grv_rnd(d) < 0.5f ? 1 : 2;
+        if (!p && grv_rnd(d) < var * 0.12f)
+            p = 1;
+        if (k && k < 3 && step % 4 && grv_rnd(d) < var * 0.3f)
+            k = 0;
+    }
+    if (k) e->drum_hit(e->drum_user, 0, VEL[k], 0);
+    if (s) e->drum_hit(e->drum_user, 1, VEL[s], st->snare);
+    if (h) e->drum_hit(e->drum_user, 2, VEL[h], h == 4);
+    if (o) e->drum_hit(e->drum_user, 3, VEL[o], 0);
+    if (p) e->drum_hit(e->drum_user, 4, VEL[p], st->perc);
+    if (k)
+        e->kick_count++;
+    return k != 0;
+}
+static void groove_render_ext(ba_engine *e, float *l, float *r, int n)
+{
+    const ba_groove *g = e->gv;
+    ba_drums *d = &e->dr;
+    float sr = e->sr;
+    float pump = (float)g->pump / 127.0f, depth = 0.95f * pump * (1.3f - 0.3f * pump);
+    float rel = (0.04f + 0.56f * (float)g->rel / 127.0f) * sr, atk = 0.004f * sr;
+    float drums = (float)g->drums / 127.0f, dl = drums * drums * 1.1f;
+    float dL[256], dR[256];
+    int kickAt[16], nk = 0, q, i, kq = 0;
+    for (q = 0; q < e->gqn; q++)
+        if (groove_fire_ext(e, e->gq[q].step) && nk < 16)
+            kickAt[nk++] = e->gq[q].off;
+    e->gqn = 0;
+    if (n > 256)
+        n = 256;
+    e->drum_render(e->drum_user, dL, dR, n);
+    for (i = 0; i < n; i++) {
+        float gain, L, R;
+        while (kq < nk && kickAt[kq] <= i) {   /* (die Sidechain ab der Stelle der Kick) */
+            d->sc_t = 0.0f;
+            kq++;
+        }
+        d->sc_t += 1.0f;
+        if (d->sc_t < atk)
+            gain = 1.0f - depth * (d->sc_t / atk);
+        else if (d->sc_t < atk + rel) {
+            float t = 1.0f - (d->sc_t - atk) / rel;
+            gain = 1.0f - depth * t * t * (3.0f - 2.0f * t) * 0.999f;
+        } else
+            gain = 1.0f;
+        if (pump < 0.005f)
+            gain = 1.0f;
+        e->sc_now = gain;
+        L = l[i] * gain + dL[i] * dl;
+        R = r[i] * gain + dR[i] * dl;
+        l[i] = ba_soft(L);
+        r[i] = ba_soft(R);
+    }
+}
+#endif
+
 /* nach der Stimme: die Pumpe auf die Bassline, dann die Drums dazu (trocken, Hats leicht verteilt) */
 static void groove_render(ba_engine *e, float *l, float *r, int n)
 {
+#ifdef BA_EXTERNAL_DRUMS
+    if (e->drum_render) {
+        groove_render_ext(e, l, r, n);
+        return;
+    }
+#endif
     const ba_groove *g = e->gv;
     ba_drums *d = &e->dr;
     const style_t *st = &STYLES[grv_style(e)];

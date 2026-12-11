@@ -18,6 +18,7 @@ BaProcessor::BaProcessor()
     for (int p = 0; p < ba::NPARAM; ++p)
         params[(size_t)p] = apvts.getParameter(ba::paramId(p));
     eng = std::make_unique<ba_engine>();
+    lxr = std::make_unique<LxrGroove>();
     rvMem.assign(BA_RV_FLOATS, 0.0f);
     ba_patch_init(&pt);
     ba_groove_init(&groove);
@@ -32,6 +33,7 @@ void BaProcessor::resetEngine()
     ba_init(eng.get(), (float)ER, &pt);
     ba_fx_memory(eng.get(), rvMem.data());
     ba_groove_use(eng.get(), &groove);
+    lxr->attach(eng.get(), &groove);
     for (int p = 0; p < BA_NP; ++p) coreNow[(size_t)p] = -1;
 }
 

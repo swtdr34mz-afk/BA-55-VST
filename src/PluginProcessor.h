@@ -14,6 +14,7 @@
 #include <vector>
 #include "Params.h"
 #include "Resampler.h"
+#include "LxrGroove.h"
 
 class BaProcessor : public juce::AudioProcessor
 {
@@ -80,6 +81,7 @@ public:
 
 private:
     std::unique_ptr<ba_engine> eng;
+    std::unique_ptr<LxrGroove> lxr;   /* (the GROOVE's drums: the LXR engine) */
     ba_patch pt{};
     ba_groove groove{};
     std::vector<float> rvMem;

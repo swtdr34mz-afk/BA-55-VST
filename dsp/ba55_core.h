@@ -213,6 +213,12 @@ typedef struct {
     int gqn;
     ba_drums dr;
     float sc_now;                        /* die Sidechain jetzt: 1 offen, 0 ganz geduckt (Anzeige) */
+#ifdef BA_EXTERNAL_DRUMS
+    /* (nur im Plugin: die Drums des GROOVE spielt eine andere Engine - die LXR. Die Firmware baut ohne das.) */
+    void (*drum_hit)(void *user, int lane, float vel, int extra);   /* lane 0 Kick, 1 Clap/Snare, 2 Hat, 3 offene Hat, 4 Perc */
+    void (*drum_render)(void *user, float *l, float *r, int n);
+    void *drum_user;
+#endif
     uint32_t kick_count;
     /* FX: die Filterbank */
     float fb_s1[BA_NBANDS], fb_s2[BA_NBANDS], fb_y[BA_NBANDS], fb_lvl[BA_NBANDS], fb_g[BA_NBANDS];
@@ -237,7 +243,10 @@ typedef struct {
 /* ------------------------------------------------------------- die Schnittstelle --- */
 void ba_init(ba_engine *e, float sr, ba_patch *pt);
 void ba_changed(ba_engine *e);
-void ba_groove_use(ba_engine *e, const ba_groove *g);   /* die GROOVE-Einstellungen (gehören der Bedienung) */
+void ba_groove_use(ba_engine *e, const ba_groove *g);
+#ifdef BA_EXTERNAL_DRUMS
+void ba_groove_style_info(int style, float *ktune, float *kdec, float *kclick, float *kdrive, int *snare, int *perc);
+#endif   /* die GROOVE-Einstellungen (gehören der Bedienung) */
 int ba_groove_step(const ba_engine *e);  /* 0..31, -1: steht */
 int ba_groove_hit(const ba_engine *e, int lane, int step);
 void ba_render(ba_engine *e, float *l, float *r, int n);   /* n <= 256 */
