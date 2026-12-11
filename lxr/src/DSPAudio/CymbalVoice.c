@@ -158,8 +158,8 @@ void Cymbal_calcSyncBlock(CymbalVoice* v, int16_t* buf, const uint8_t size)
 {
 	//the fader can't change while a block is calculated: read it once, not per sample
 	const float faderVolume = adc_getFaderVolume(v->slot);
-		int16_t mod[size];
-		int16_t mod2[size];
+		int16_t mod[OUTPUT_DMA_SIZE]; /* (LXR_HOST: no VLA, size <= OUTPUT_DMA_SIZE) */
+		int16_t mod2[OUTPUT_DMA_SIZE]; /* (LXR_HOST: no VLA, size <= OUTPUT_DMA_SIZE) */
 		//calc next mod osc sample
 		calcNextOscSampleBlock(&v->modOsc,mod,size,v->fmModAmount1, v->pwm);
 		calcNextOscSampleBlock(&v->modOsc2,mod2,size,v->fmModAmount2, v->pwm);

@@ -38,6 +38,7 @@ FPU_Type lxr_host_fpu;
 GPIO_TypeDef lxr_host_gpio;
 uint32_t SystemCoreClock = 216000000u;
 uint32_t HAL_GetTick(void) { return 0; }
+uint32_t HAL_RCC_GetHCLKFreq(void) { return 216000000u; }
 static uint32_t rngState = 0x2545F491u;
 uint32_t HAL_RNG_GetRandomNumber(RNG_HandleTypeDef *h)
 {

@@ -72,14 +72,15 @@ file(GLOB LXR_SOURCES lxr/src/DSPAudio/*.c lxr/src/MIDI/*.c)
 list(APPEND LXR_SOURCES lxr/src/initKit.c lxr/host/lxr_host.c)
 set(LXR_INCLUDES lxr/host lxr/inc lxr/inc/Soundengine lxr/inc/Soundengine/DSPAudio lxr/inc/Soundengine/DSPAudio/FX
     lxr/inc/Soundengine/MIDI lxr/inc/Soundengine/Sequencer)
+set(LXR_HAL ${CMAKE_CURRENT_SOURCE_DIR}/lxr/host/stm32f7xx_hal.h)   # (first in every LXR file: the stand-ins)
 if(MSVC)
-    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "/w")
+    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "/w;/FI${LXR_HAL}")
 else()
-    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fno-strict-aliasing")
+    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fno-strict-aliasing;-include;${LXR_HAL}")
 endif()
 set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Toggle.cpp src/LxrGroove.cpp
     dsp/ba55_core.c ${LXR_SOURCES})
-set(BA_DEFS LXR_HOST=1 __fp16=float BA_EXTERNAL_DRUMS=1)
+set(BA_DEFS LXR_HOST=1 __fp16=float BA_EXTERNAL_DRUMS=1 _USE_MATH_DEFINES=1)
 
 target_sources(BA55 PRIVATE ${BA_SOURCES})
 target_include_directories(BA55 PRIVATE dsp src ${LXR_INCLUDES})

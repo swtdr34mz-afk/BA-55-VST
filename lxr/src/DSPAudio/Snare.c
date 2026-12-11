@@ -149,8 +149,8 @@ void Snare_calcSyncBlock(SnareVoice* v, int16_t* buf, const uint8_t size)
 {
 	//the fader can't change while a block is calculated: read it once, not per sample
 	const float faderVolume = adc_getFaderVolume(v->slot);
-	int16_t transBuf[size];
-	int16_t oscBuf[size];
+	int16_t transBuf[OUTPUT_DMA_SIZE]; /* (LXR_HOST: no VLA, size <= OUTPUT_DMA_SIZE) */
+	int16_t oscBuf[OUTPUT_DMA_SIZE]; /* (LXR_HOST: no VLA, size <= OUTPUT_DMA_SIZE) */
 
 	calcNoiseBlock(&v->noiseOsc,buf,size,0.9f);
 #if USE_REVERB

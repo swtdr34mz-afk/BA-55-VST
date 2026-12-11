@@ -92,6 +92,10 @@ extern GPIO_TypeDef lxr_host_gpio;   /* (the output jacks' switches: none plugge
 #define GPIO_PIN_15 ((uint16_t)(1u << 15))
 extern uint32_t SystemCoreClock;
 uint32_t HAL_GetTick(void);
+uint32_t HAL_RCC_GetHCLKFreq(void);
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 uint32_t HAL_RNG_GetRandomNumber(RNG_HandleTypeDef *h);
 HAL_StatusTypeDef HAL_RNG_GenerateRandomNumber(RNG_HandleTypeDef *h, uint32_t *v);
 #endif

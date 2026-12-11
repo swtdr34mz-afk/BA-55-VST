@@ -165,7 +165,7 @@ void HiHat_calcSyncBlock(HiHatVoice* v, int16_t* buf, const uint8_t size)
 	//the fader can't change while a block is calculated: read it once, not per sample
 	const float faderVolume = adc_getFaderVolume(v->slot);
 	//2 buffers for the mod oscs
-	int16_t mod1[size],mod2[size];
+	int16_t mod1[OUTPUT_DMA_SIZE],mod2[OUTPUT_DMA_SIZE]; /* (LXR_HOST: no VLA, size <= OUTPUT_DMA_SIZE) */
 	//calc next mod osc samples, scaled with mod amount
 	calcNextOscSampleBlock(&v->modOsc,mod1,size, v->fmModAmount1, v->pwm);
 	calcNextOscSampleBlock(&v->modOsc2,mod2,size,  v->fmModAmount2, v->pwm);

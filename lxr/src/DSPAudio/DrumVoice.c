@@ -232,7 +232,7 @@ IN_ITCM_RAM void calcDrumVoiceSyncBlock(DrumVoice* v, int16_t* buf, const uint8_
 {
 
 
-	int16_t modBuf[size];
+	int16_t modBuf[OUTPUT_DMA_SIZE]; /* (LXR_HOST: no VLA, size <= OUTPUT_DMA_SIZE) */
 
 	//calc vol EG
 #ifdef USE_AMP_FILTER
