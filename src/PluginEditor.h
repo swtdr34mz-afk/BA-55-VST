@@ -94,6 +94,7 @@ public:
     Toggle(Panel &p, int param, int ways, juce::uint32 variant) : Control(p, param), ways(ways), variant(variant) {}
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
+    bool hitTest(int x, int y) override { return std::abs(x - getWidth() / 2) < 22 && std::abs(y - getHeight() / 2) < 36; }
 private:
     int ways;
     juce::uint32 variant;

@@ -65,7 +65,7 @@ juce_add_plugin(BA55
 
 set(BA_DATA fonts/Michroma-Regular.ttf fonts/FiraSans-SemiBold.ttf res/swtdr34mz-tag.png)
 juce_add_binary_data(BAData SOURCES ${BA_DATA})
-set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp dsp/ba55_core.c)
+set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Toggle.cpp dsp/ba55_core.c)
 
 target_sources(BA55 PRIVATE ${BA_SOURCES})
 target_include_directories(BA55 PRIVATE dsp src)

@@ -846,4 +846,46 @@ void toggleBat(juce::Graphics &g, juce::Point<float> c, juce::Point<float> tilt,
 
 /* ------------------------------------------------------------------------------ the buttons --- */
 
+
+juce::Image brushedFace(int w, int h, float scale, juce::Colour base, juce::uint32 seed, float lampX, float lampY)
+{
+    const int W = juce::jmax(1, (int)std::lround(w * scale)), H = juce::jmax(1, (int)std::lround(h * scale));
+    juce::Image img(juce::Image::RGB, W, H, false);
+    juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
+    Rng rng(seed);
+    const float br = base.getFloatRed() * 255.0f, bg = base.getFloatGreen() * 255.0f, bb = base.getFloatBlue() * 255.0f;
+    std::vector<float> n((size_t)W + 256), sm((size_t)W), sm2((size_t)W);
+    for (int y = 0; y < H; ++y) {
+        const float fy = (float)y / (float)H, row = rng.bi();
+        for (auto &v : n) v = rng.bi();
+        /* the grain: noise drawn out along the brushing - a long streak and a shorter one over it */
+        float acc = 0.0f, acc2 = 0.0f;
+        const int L1 = 140, L2 = 22;
+        for (int i = 0; i < L1; ++i) acc += n[(size_t)i];
+        for (int i = 0; i < L2; ++i) acc2 += n[(size_t)i + 100];
+        for (int x = 0; x < W; ++x) {
+            sm[(size_t)x] = acc / (float)L1;
+            sm2[(size_t)x] = acc2 / (float)L2;
+            acc += n[(size_t)(x + L1)] - n[(size_t)x];
+            acc2 += n[(size_t)(x + 100 + L2)] - n[(size_t)(x + 100)];
+        }
+        for (int x = 0; x < W; ++x) {
+            const float fx = (float)x / (float)W;
+            /* the lamp: a broad soft pool, and the streak across the grain (brushed metal spreads it that way) */
+            const float dx = (fx - lampX), dy = (fy - lampY);
+            const float pool = std::exp(-(dx * dx) / 0.11f - (dy * dy) / 0.20f);
+            const float streak = std::exp(-(dx * dx) / 0.0035f - (dy * dy) / 0.9f);
+            const float light = 0.55f * pool + 0.75f * streak;
+            /* the grooves catch the light: their contrast grows where the lamp is */
+            const float groove = (row * 0.5f + sm[(size_t)x] * 5.0f + sm2[(size_t)x] * 2.2f) * (1.0f + 3.5f * light);
+            const float grain = rng.bi() * (0.9f + 1.2f * light);
+            const float edge = 0.9f + 0.1f * juce::jmin(1.0f, juce::jmin(fx, 1.0f - fx) * 12.0f, juce::jmin(fy, 1.0f - fy) * 8.0f);
+            const float lift = 26.0f * light;
+            const float v = groove + grain;
+            bd.setPixelColour(x, y, juce::Colour(c8((br + lift + v) * edge), c8((bg + lift + v) * edge), c8((bb + lift * 1.04f + v * 1.02f) * edge)));
+        }
+    }
+    return img;
+}
+
 } // namespace fb_art
