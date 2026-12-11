@@ -4,6 +4,7 @@
  *   ba_render out.png [patch] [scale] [lit]     lit 1: the pattern running, some steps chosen, the groove on */
 #include "../src/PluginEditor.h"
 #include <iostream>
+#include <cstdlib>
 
 int main(int argc, char **argv)
 {
@@ -46,6 +47,10 @@ int main(int argc, char **argv)
         panel.setTransform({});
         if (lit) panel.pressStep(5, true);
         panel.refresh();
+        for (int pass = 0; pass < 3; ++pass) {      /* the pictures come from the background: ask, wait, again */
+            panel.createComponentSnapshot(panel.getLocalBounds(), true, scale);
+            ba_ui::waitForPictures();
+        }
         auto img = panel.createComponentSnapshot(panel.getLocalBounds(), true, scale);
         juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile(out);
         f.deleteFile();

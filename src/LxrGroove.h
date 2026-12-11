@@ -30,6 +30,7 @@ private:
     struct Hit { int track, vel, note; };
     std::vector<Hit> pending;
     float fifoL[320] = {}, fifoR[320] = {};   /* (up to 256 asked for, plus a block) */
+    int quiet = 0;                  /* samples of silence in a row (none: the engine rests) */
     int fifoN = 0;
     int kitStyle = -1, kitKick = -1, kitTune = -1, kitHats = -1;
     unsigned rnd = 0x1234567u;

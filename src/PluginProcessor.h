@@ -107,6 +107,7 @@ private:
     std::atomic<int> arpWanted{-1};
     std::atomic<int> previewReq{-1};
     int previewNoteOn = -1;
+    int64_t quietSamples = 0;                    /* samples of silence in a row (a second: the engine rests) */
     int previewLeft = 0;
     float limGain = 1.0f, dcX[2] = {}, dcY[2] = {};
     float vol = 1.0f;

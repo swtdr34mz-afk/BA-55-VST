@@ -241,6 +241,13 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             if (auto b = info->getBpm()) bpm = juce::jlimit(20.0, 400.0, *b);
             if (auto q = info->getPpqPosition()) ppq = *q;
         }
+    /* nothing playing, nothing coming and a second of silence behind: the engine rests (no CPU while idle); it picks up
+       where it stopped with the next note, the host's start or the sequencer */
+    if (!hp && midi.isEmpty() && e->running == 0 && previewNoteOn < 0 && previewReq.load() < 0 && playReq.load() == 0 && arpWanted.load() < 0 && quietSamples > (int64_t)fs) {
+        buffer.clear();
+        level.store(level.load() * 0.85f);
+        return;
+    }
     auto at = [&](double h) { return (int64_t)std::floor(pos + r * h) + LAT; };   /* host sample -> engine sample */
     if (hp) {
         const float sw = value(P_SHUFFLE) / 127.0f * 0.5f;
@@ -335,6 +342,7 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         pos += r;
     }
     for (int c = 2; c < buffer.getNumChannels(); ++c) buffer.clear(c, 0, N);
+    quietSamples = pk < 1.0e-5f ? quietSamples + N : 0;
 
     /* what the panel shows */
     level.store(juce::jmax(pk, level.load() * 0.85f));

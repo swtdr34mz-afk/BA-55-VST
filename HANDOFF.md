@@ -29,3 +29,9 @@
 
 ## Next step
 Show Tom the panel; then the manual, homepage card and release.
+
+## GUI CPU (11.12.2026)
+- Knob, toggle and case pictures are made on a 2-thread pool (`picturePool`, made with the first window, ended in
+  ~UiResources). Knobs show the nearest made angle meanwhile; the panel repaints the parts twice a second while pictures
+  come in. First paint on the message thread: ~60 ms (was ~4.5 s).
+- Idle: processor rests after 1 s of silence with nothing playing; LXR skips its render after 0.5 s of silence.

@@ -12,6 +12,8 @@
 #include "TipsText.h"
 
 namespace ba_ui {
+/* (tools) wait until every picture made in the background is there */
+void waitForPictures();
 
 struct Fonts {
     juce::Typeface::Ptr wide, semi;
@@ -148,6 +150,16 @@ public:
 };
 
 struct Box { juce::String name; juce::Rectangle<float> area, tab; };
+struct Print { juce::String text; juce::Rectangle<float> r; float h; bool strip; };
+struct Scale { juce::Point<float> c; float r; bool mini; };
+/* what the static picture is made of (a copy: it is made in the background) */
+struct BgData {
+    std::vector<Print> prints;
+    std::vector<Scale> scales;
+    std::vector<Box> boxes;
+    std::vector<juce::Rectangle<float>> parts;     /* (where the parts sit: no dust on them) */
+    juce::Image tag;
+};
 
 class Panel : public juce::Component, private juce::Timer
 {
@@ -179,7 +191,10 @@ public:
 private:
     void timerCallback() override;
     void build();
-    void paintBackground(juce::Graphics &g);
+    static void paintBackground(juce::Graphics &g, const BgData &D);
+    void startBackground();
+    int seenGeneration = -1, pictureTicks = 0;
+    bool seenBackground = false;
     Knob *knob(int param, juce::Point<float> c, float d, const juce::String &label, float ring);
     Pad *pad(juce::Point<float> c, float d, float margin);
     void setMode(Mode m);
@@ -195,9 +210,7 @@ private:
     std::vector<Pad *> pads;
     std::vector<Led *> leds;
     std::vector<Box> boxes;
-    struct Print { juce::String text; juce::Rectangle<float> r; float h; bool strip; };
     std::vector<Print> prints;
-    struct Scale { juce::Point<float> c; float r; bool mini; };
     std::vector<Scale> scales;
     Seg14 seg;
     DotDisplay dots;

@@ -117,6 +117,12 @@ void LxrGroove::hit(void *self, int lane, float vel, int extra)
 void LxrGroove::render(void *self, float *l, float *r, int n)
 {
     auto *g = static_cast<LxrGroove *>(self);
+    /* nothing to play and the drums have rung out (half a second of silence): no work at all */
+    if (g->pending.empty() && g->fifoN == 0 && g->quiet > 22050) {
+        std::memset(l, 0, sizeof(float) * (size_t)n);
+        std::memset(r, 0, sizeof(float) * (size_t)n);
+        return;
+    }
     std::lock_guard<std::mutex> lk(lxrLock());
     g->lockIn();
     g->applyKit(false);
@@ -135,6 +141,9 @@ void LxrGroove::render(void *self, float *l, float *r, int n)
         lxr_render(g->fifoL + g->fifoN, g->fifoR + g->fifoN);
         g->fifoN += B;
     }
+    float peak = 0.0f;
+    for (int i = 0; i < n; ++i) peak = std::max(peak, std::max(std::abs(g->fifoL[i]), std::abs(g->fifoR[i])));
+    g->quiet = peak < 1.0e-5f ? g->quiet + n : 0;
     std::memcpy(l, g->fifoL, sizeof(float) * (size_t)n);
     std::memcpy(r, g->fifoR, sizeof(float) * (size_t)n);
     g->fifoN -= n;

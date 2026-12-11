@@ -127,6 +127,24 @@ int main()
         check(pk > 0.003f, "a long release really rings (1 s after the key)");
     }
     {
+        /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        proc.prepareToPlay(48000.0, 512);
+        run(proc, 300);                                    /* ~3 s, nothing played */
+        juce::AudioBuffer<float> buf(2, 512);
+        juce::MidiBuffer midi;
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
+        for (int i = 0; i < 2000; ++i) { buf.clear(); proc.processBlock(buf, midi); }
+        const double idle = (juce::Time::getMillisecondCounterHiRes() - t0) / 2000.0;
+        std::printf("    idle block: %.4f ms\n", idle);
+        check(idle < 0.02, "nothing playing: (almost) no CPU");
+        midi.addEvent(juce::MidiMessage::noteOn(1, 48, (juce::uint8)100), 0);
+        buf.clear(); proc.processBlock(buf, midi);
+        midi.clear();
+        check(run(proc, 20) > 0.02f, "after resting: the next key plays");
+    }
+    {
         /* the host plays: the steps follow its beat (a bar at 120 = 16 steps), and it stops with the host */
         BaProcessor proc;
         Head head;
