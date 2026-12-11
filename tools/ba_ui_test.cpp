@@ -1,0 +1,215 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (BA-55) */
+/* The plugin's tests, without a DAW:
+ *   the window (its first size, kept closed and opened again, with the project, never larger than the screen),
+ *   the project (sound, pattern, name), the sound (every factory patch plays, a long release really rings), the
+ *   sequencer on its own clock and on the host's (steps follow the host's beat), the GROOVE, the output's guard
+ *   (never above -3 dBFS, no broken numbers), patch files.
+ *   ba_ui_test                                                                                                   */
+#include "../src/PluginEditor.h"
+#include "../src/WindowSize.h"
+#include <cstdlib>
+#include <cmath>
+#include <cstdio>
+
+static int fails = 0;
+static void check(bool ok, const char *what) { std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what); if (!ok) fails++; }
+
+/* a host's play head: playing or not, at a beat, at a tempo */
+struct Head : juce::AudioPlayHead {
+    bool playing = false;
+    double ppq = 0.0, bpm = 120.0;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p;
+        p.setIsPlaying(playing);
+        p.setPpqPosition(ppq);
+        p.setBpm(bpm);
+        return p;
+    }
+};
+
+static float run(BaProcessor &p, int blocks, int n = 512, Head *h = nullptr, double fs = 48000.0, bool *bad = nullptr)
+{
+    juce::AudioBuffer<float> buf(2, n);
+    juce::MidiBuffer midi;
+    float pk = 0.0f;
+    for (int b = 0; b < blocks; ++b) {
+        buf.clear();
+        p.processBlock(buf, midi);
+        if (h && h->playing) h->ppq += h->bpm / 60.0 * n / fs;
+        for (int c = 0; c < 2; ++c)
+            for (int i = 0; i < n; ++i) {
+                float x = buf.getSample(c, i);
+                if (!std::isfinite(x) && bad) *bad = true;
+                pk = std::max(pk, std::abs(x));
+            }
+    }
+    return pk;
+}
+
+int main()
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    winsize::file().deleteFile();                         /* (a fresh machine: no size remembered) */
+    const int W = ba_ui::Panel::W, H = ba_ui::Panel::H;
+    juce::MemoryBlock state;
+    {
+        BaProcessor proc;
+        {
+            BaEditor ed(proc);
+            auto area = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+            check(ed.getWidth() <= W && ed.getWidth() <= area.getWidth() * 0.7 + 2 && ed.getHeight() <= area.getHeight() * 0.7 + 2,
+                  "the first window: at most 100 % and 70 % of the screen");
+            ed.setSize(W / 2, H / 2);
+        }
+        { BaEditor ed(proc); check(std::abs(ed.getWidth() - W / 2) <= 2, "opened again: the size it was left at"); }
+        proc.patch().seq[9].note = 77;
+        proc.patch().seq[9].gate = 7;
+        proc.patch().seq[9].fl = BA_ACC | BA_SLD;
+        proc.setValue(P_CUTOFF, 33.0f);
+        proc.setValue(ba::G_ON, 1.0f);
+        proc.setPatchName("TESTPAT");
+        proc.getStateInformation(state);
+    }
+    {
+        BaProcessor proc;
+        proc.uiScale.store(9.0f);                          /* (a size saved on a huge screen) */
+        BaEditor ed(proc);
+        auto area = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()->userArea;
+        check(ed.getWidth() <= area.getWidth() && ed.getHeight() <= area.getHeight(), "a giant saved size: never larger than the screen");
+    }
+    {
+        BaProcessor proc;
+        proc.setStateInformation(state.getData(), (int)state.getSize());
+        const auto &s = proc.patch().seq[9];
+        check(s.note == 77 && s.gate == 7 && s.fl == (BA_ACC | BA_SLD), "a project loaded: its pattern");
+        check(juce::roundToInt(proc.value(P_CUTOFF)) == 33 && proc.value(ba::G_ON) > 0.5f, "a project loaded: its knobs and GROOVE");
+        check(proc.patchName() == "TESTPAT", "a project loaded: its name");
+    }
+    {
+        /* every factory patch: its pattern plays on the panel's PLAY, and stays under -3 dBFS */
+        bool allPlay = true, allSafe = true, bad = false;
+        for (int i = 0; i < BA_NPRESETS; ++i) {
+            BaProcessor proc;
+            proc.setCurrentProgram(i);
+            proc.prepareToPlay(48000.0, 512);
+            proc.play();
+            float pk = run(proc, 200, 512, nullptr, 48000.0, &bad);
+            if (pk < 0.02f) { allPlay = false; std::printf("    patch %d (%s) silent\n", i + 1, ba_preset_name(i)); }
+            if (pk > 0.7081f) { allSafe = false; std::printf("    patch %d peak %.3f\n", i + 1, pk); }
+        }
+        check(allPlay, "every factory patch plays");
+        check(allSafe && !bad, "every factory patch: never above -3 dBFS, no broken numbers");
+    }
+    {
+        /* a key with the release fully up (short of open): a second after it is let go it still rings */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        proc.setValue(P_VREL, 126.0f);
+        proc.setValue(P_FDEPTH, 0.0f);
+        proc.setValue(P_CUTOFF, 100.0f);
+        proc.prepareToPlay(48000.0, 512);
+        juce::AudioBuffer<float> buf(2, 512);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 48, (juce::uint8)100), 0);
+        buf.clear(); proc.processBlock(buf, midi);
+        midi.clear();
+        run(proc, 40);
+        midi.addEvent(juce::MidiMessage::noteOff(1, 48), 0);
+        buf.clear(); proc.processBlock(buf, midi);
+        midi.clear();
+        run(proc, 94);                                     /* ~1 s */
+        float pk = run(proc, 8);
+        std::printf("    1 s after the release: peak %.4f\n", pk);
+        check(pk > 0.003f, "a long release really rings (1 s after the key)");
+    }
+    {
+        /* the host plays: the steps follow its beat (a bar at 120 = 16 steps), and it stops with the host */
+        BaProcessor proc;
+        Head head;
+        proc.setPlayHead(&head);
+        proc.setCurrentProgram(0);
+        proc.setValue(P_LAST, 15.0f);
+        proc.prepareToPlay(48000.0, 512);
+        head.playing = true;
+        head.ppq = 0.0;
+        int changes = 0, last = -2;
+        juce::AudioBuffer<float> buf(2, 512);
+        juce::MidiBuffer midi;
+        const int blocks = (int)std::ceil(4.0 * 0.5 * 48000.0 / 512.0);   /* one bar */
+        for (int b = 0; b < blocks; ++b) {
+            buf.clear(); proc.processBlock(buf, midi);
+            head.ppq += 120.0 / 60.0 * 512.0 / 48000.0;
+            int s = proc.stepNow.load();
+            if (s != last) { changes++; last = s; if (std::getenv("STEPS")) std::printf("%d@%.3f ", s, head.ppq); }
+        }
+        std::printf("    a bar of the host: %d step changes, at step %d\n", changes, last);
+        check(changes >= 15 && changes <= 17, "the host plays: a step a sixteenth");
+        head.playing = false;
+        buf.clear(); proc.processBlock(buf, midi);
+        buf.clear(); proc.processBlock(buf, midi);
+        check(!proc.running.load(), "the host stops: the sequencer stops");
+    }
+    {
+        /* the GROOVE: on, the kick and drums play with the pattern; the patch's bass silenced the groove still plays */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        for (auto &s : proc.patch().seq) s.gate = 0;
+        proc.setValue(ba::G_ON, 1.0f);
+        proc.prepareToPlay(48000.0, 512);
+        proc.play();
+        float pk = run(proc, 150);
+        check(pk > 0.05f, "GROOVE: the drums play with the pattern");
+    }
+    {
+        /* a patch file written and read back */
+        BaProcessor a, b;
+        a.setCurrentProgram(3);
+        a.patch().seq[20].note = 50;
+        a.setValue(ba::G_STYLE, 4.0f);
+        auto f = juce::File::createTempFile("ba55");
+        bool ok = a.savePatchFile(f) && b.loadPatchFile(f);
+        check(ok && b.patch().seq[20].note == 50 && juce::roundToInt(b.value(ba::G_STYLE)) == 4
+                  && juce::roundToInt(b.value(P_CUTOFF)) == juce::roundToInt(a.value(P_CUTOFF)), "a patch file: written and read back");
+        f.deleteFile();
+    }
+    {
+        /* the screaming patch: resonance, FM and drive fully up, every FX - never louder than -3 dBFS */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        for (int p : { P_RESON, P_DRIVE, P_FMLVL, P_DETUNE, P_FXAMT, P_RVMIX, P_RVDRV, P_LFOLVL }) proc.setValue(p, 127.0f);
+        proc.setValue(ba::X_VOLUME, 127.0f);
+        proc.setValue(ba::G_ON, 1.0f);
+        proc.setValue(ba::G_DRUMS, 127.0f);
+        bool bad = false;
+        float worst = 0.0f;
+        proc.prepareToPlay(96000.0, 256);
+        proc.play();
+        for (int fx = 0; fx < BA_NFX; ++fx) {
+            proc.setValue(P_FX, (float)fx);
+            worst = std::max(worst, run(proc, 120, 256, nullptr, 96000.0, &bad));
+        }
+        std::printf("    screaming, every FX, 96 kHz: peak %.3f\n", worst);
+        check(worst <= 0.7081f && !bad, "a screaming patch: never above -3 dBFS, finite");
+    }
+    {
+        /* the panel: SHIFT + ACC, a step gets an accent; a step chosen and BACK/NOTE turned changes its note */
+        BaProcessor proc;
+        BaEditor ed(proc);
+        auto &pn = ed.getPanel();
+        proc.patch().seq[2].fl = 0;
+        pn.pressShift(); pn.pressStep(0);
+        pn.pressStep(2);
+        check((proc.patch().seq[2].fl & BA_ACC) != 0, "panel: SHIFT + ACC, a step clicked gets its accent");
+        pn.pressShift();                                   /* (back to the steps) */
+        int n0 = proc.patch().seq[5].note;
+        pn.pressStep(5, true);
+        pn.turnBack(3);
+        check(proc.patch().seq[5].note == juce::jlimit(12, 108, n0 + 3), "panel: a step chosen, BACK/NOTE turned: its note");
+        pn.turnSelect(-20);
+        check(proc.patch().seq[5].gate == 0, "panel: SELECT/GATE all the way down: the step is off");
+    }
+    std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
+    return fails ? 1 : 0;
+}

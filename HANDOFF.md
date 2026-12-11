@@ -1,0 +1,23 @@
+# HANDOFF – BA-55 (plugin)
+
+## State (11.12.2026)
+- First version on the branch `first-version` (draft PR, label `hold` until the look is approved).
+- Sound: the FM-1 mod's core (dsp/, v0.3.1) at 44.1 kHz, resampled to the host's rate; output guard (DC, -3 dBFS
+  limiter, broken numbers -> clean restart).
+- Sequencer: host transport -> a MIDI clock from the host's beat (with SHUFFLE); host stopped -> PLAY/STOP/pause.
+  A host start or a jump starts the pattern from step 1 at the next sixteenth.
+- Panel: after the DB-01 photo (1622 x 1240): lobed knobs, toggles (WAVE, LP/BP), 14-seg display, SHIFT functions on
+  the 16 step buttons (ACC, SLIDE, MOD, PITCH ENV, LAST STEP, PLAY MODE (+ chance), TRANSP, SCALE, ARPEGG, LFO,
+  RND PATT, CLEAR, COPY, PASTE, BANK (load a file), PATTERN (factory 1-16)); REC: MIDI keys into the chosen step.
+  The EXTRA strip: PATCH (display, < > SAVE LOAD INIT), LFO + PLAY, GROOVE, FX.
+- Tests: tools/ba_ui_test.cpp all green (window, state, every patch, release, host clock, groove, guard, panel).
+
+## Open
+- Tom's verdict on the look (colours: black case, red light; knobs; layout of the strip).
+- Manual on the homepage (tools/manuals/content.py, slug ba-55-vst) -> TipsText.h / ManualText.h from it; homepage card.
+- Presets: the 16 factory patches of the mod for now (Init + 3 SIGNATURE concept not decided for this one).
+- When the repo goes public: Windows and Mac builds come on (the workflow builds only Linux while private).
+- Not done yet: CPU check in a DAW, pluginval locally, HF guard (> 5 kHz) beyond the limiter.
+
+## Next step
+Show Tom the panel; then the manual, homepage card and release.

@@ -1,0 +1,1311 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (BA-55) */
+#include "PluginEditor.h"
+#include "BinaryData.h"
+#include "WindowSize.h"
+#include "Art.h"
+#include <cmath>
+#include <cstring>
+
+using namespace ba_ui;
+using juce::Colour;
+using P2 = juce::Point<float>;
+
+namespace {
+constexpr float PI = 3.14159265f;
+constexpr float ART = 2.0f;                       /* the background's pixels per unit */
+constexpr float SWEEP = 145.0f * PI / 180.0f;     /* a knob turns +-145 degrees from straight up */
+/* the colours: a matte black case with a hint of blue in it, warm off-white print, everything that lights up red */
+const Colour FACE(0xff15171b), STRIP(0xff1b1d21), INK(0xffe9e6df), LIT(0xffff3a2c), AMBER(0xffffc12a);
+
+/* the layout is measured on the hardware's photo seen from above (the face from x 125 to 2385, y 85 to 1400) and scaled
+   onto the panel: 0.7 units a pixel, the face at x 20, y 14 */
+constexpr float S = 0.7f;
+inline float PX(float x) { return 20.0f + (x - 125.0f) * S; }
+inline float PY(float y) { return 14.0f + (y - 85.0f) * S; }
+inline P2 PP(float x, float y) { return { PX(x), PY(y) }; }
+constexpr float FACE_X = 20.0f, FACE_Y = 14.0f, FACE_W = 1582.0f, FACE_H = 920.5f;
+constexpr float EY = (float)Panel::HW_H;           /* the EXTRA strip's top */
+inline float stepX(int i) { return PX(230.0f + (float)i * (2282.0f - 230.0f) / 15.0f); }
+const float STEP_Y = PY(1172.0f), SMALL_Y = PY(1035.0f);
+
+inline juce::uint32 hashU(juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
+inline float hashF(juce::uint32 x) { return (float)(hashU(x) & 0xffffff) / 16777216.0f; }
+
+/* ---- the 14-segment characters: a top, b c right, d bottom, e f left, g G middle halves, h i j upper diagonals and
+   middle, k l m lower ---- */
+struct Seg { char c; const char *s; };
+const Seg SEGS[] = {
+    { '0', "abcdefjk" }, { '1', "bcj" }, { '2', "abdegG" }, { '3', "abcdG" }, { '4', "bcfgG" }, { '5', "acdfgG" },
+    { '6', "acdefgG" }, { '7', "abc" }, { '8', "abcdefgG" }, { '9', "abcdfgG" }, { 'A', "abcefgG" }, { 'B', "abcdGil" },
+    { 'C', "adef" }, { 'D', "abcdil" }, { 'E', "adefg" }, { 'F', "aefg" }, { 'G', "acdefG" }, { 'H', "bcefgG" },
+    { 'I', "adil" }, { 'J', "bcde" }, { 'K', "efgjm" }, { 'L', "def" }, { 'M', "bcefhj" }, { 'N', "bcefhm" },
+    { 'O', "abcdef" }, { 'P', "abefgG" }, { 'Q', "abcdefm" }, { 'R', "abefgGm" }, { 'S', "acdfgG" }, { 'T', "ail" },
+    { 'U', "bcdef" }, { 'V', "efkj" }, { 'W', "bcefkm" }, { 'X', "hjkm" }, { 'Y', "hjl" }, { 'Z', "adjk" },
+    { '-', "gG" }, { '#', "bcgGil" }, { '+', "gGil" }, { '_', "d" }, { '\'', "i" }, { '/', "jk" }, { '*', "gGhijklm" },
+};
+const char *segsOf(char c)
+{
+    if (c >= 'a' && c <= 'z') c = (char)(c - 32);
+    for (auto &s : SEGS) if (s.c == c) return s.s;
+    return "";
+}
+
+/* ---- the dot matrix (5 x 7) ---- */
+struct Glyph { char c; juce::uint8 rows[7]; };
+const Glyph GLYPHS[] = {
+    { '0', { 14, 17, 19, 21, 25, 17, 14 } }, { '1', { 4, 12, 4, 4, 4, 4, 14 } }, { '2', { 14, 17, 1, 2, 4, 8, 31 } },
+    { '3', { 31, 2, 4, 2, 1, 17, 14 } }, { '4', { 2, 6, 10, 18, 31, 2, 2 } }, { '5', { 31, 16, 30, 1, 1, 17, 14 } },
+    { '6', { 6, 8, 16, 30, 17, 17, 14 } }, { '7', { 31, 1, 2, 4, 8, 8, 8 } }, { '8', { 14, 17, 17, 14, 17, 17, 14 } },
+    { '9', { 14, 17, 17, 15, 1, 2, 12 } }, { 'A', { 14, 17, 17, 31, 17, 17, 17 } }, { 'B', { 30, 17, 17, 30, 17, 17, 30 } },
+    { 'C', { 14, 17, 16, 16, 16, 17, 14 } }, { 'D', { 28, 18, 17, 17, 17, 18, 28 } }, { 'E', { 31, 16, 16, 30, 16, 16, 31 } },
+    { 'F', { 31, 16, 16, 30, 16, 16, 16 } }, { 'G', { 14, 17, 16, 23, 17, 17, 15 } }, { 'H', { 17, 17, 17, 31, 17, 17, 17 } },
+    { 'I', { 14, 4, 4, 4, 4, 4, 14 } }, { 'J', { 7, 2, 2, 2, 2, 18, 12 } }, { 'K', { 17, 18, 20, 24, 20, 18, 17 } },
+    { 'L', { 16, 16, 16, 16, 16, 16, 31 } }, { 'M', { 17, 27, 21, 21, 17, 17, 17 } }, { 'N', { 17, 17, 25, 21, 19, 17, 17 } },
+    { 'O', { 14, 17, 17, 17, 17, 17, 14 } }, { 'P', { 30, 17, 17, 30, 16, 16, 16 } }, { 'Q', { 14, 17, 17, 17, 21, 18, 13 } },
+    { 'R', { 30, 17, 17, 30, 20, 18, 17 } }, { 'S', { 15, 16, 16, 14, 1, 1, 30 } }, { 'T', { 31, 4, 4, 4, 4, 4, 4 } },
+    { 'U', { 17, 17, 17, 17, 17, 17, 14 } }, { 'V', { 17, 17, 17, 17, 17, 10, 4 } }, { 'W', { 17, 17, 17, 21, 21, 21, 10 } },
+    { 'X', { 17, 17, 10, 4, 10, 17, 17 } }, { 'Y', { 17, 17, 17, 10, 4, 4, 4 } }, { 'Z', { 31, 1, 2, 4, 8, 16, 31 } },
+    { '-', { 0, 0, 0, 31, 0, 0, 0 } }, { '.', { 0, 0, 0, 0, 0, 12, 12 } }, { ':', { 0, 12, 12, 0, 12, 12, 0 } },
+    { '/', { 0, 1, 2, 4, 8, 16, 0 } }, { '%', { 24, 25, 2, 4, 8, 19, 3 } }, { '+', { 0, 4, 4, 31, 4, 4, 0 } },
+    { '#', { 10, 10, 31, 10, 31, 10, 10 } }, { '>', { 8, 4, 2, 1, 2, 4, 8 } }, { '<', { 2, 4, 8, 16, 8, 4, 2 } },
+    { '!', { 4, 4, 4, 4, 4, 0, 4 } }, { '?', { 14, 17, 1, 2, 4, 0, 4 } }, { '\'', { 12, 4, 8, 0, 0, 0, 0 } },
+    { '(', { 2, 4, 8, 8, 8, 4, 2 } }, { ')', { 8, 4, 2, 2, 2, 4, 8 } }, { '*', { 0, 4, 21, 14, 21, 4, 0 } },
+    { '=', { 0, 0, 31, 0, 31, 0, 0 } }, { '_', { 0, 0, 0, 0, 0, 0, 31 } }, { '&', { 12, 18, 20, 8, 21, 18, 13 } },
+};
+const juce::uint8 *glyph(char c)
+{
+    if (c >= 'a' && c <= 'z') c = (char)(c - 32);
+    for (auto &g : GLYPHS) if (g.c == c) return g.rows;
+    return nullptr;
+}
+
+const char *const STEP_FN[16] = { "ACC", "SLIDE", "MOD", "PITCH ENV", "LAST STEP", "PLAY MODE", "TRANSP", "SCALE",
+                                  "ARPEGG", "LFO", "RND PATT", "CLEAR", "COPY", "PASTE", "BANK", "PATTERN" };
+const char *const STEP_SEG[16] = { "ACC", "SLD", "MOD", "PE", "LST", "PLM", "TRN", "SCL", "ARP", "LFO", "RND", "CLR",
+                                   "CPY", "PST", "BNK", "PAT" };
+} // namespace
+
+/* ------------------------------------------------------------------------------------------ fonts --- */
+static Fonts *fonts = nullptr;
+Fonts &Fonts::get()
+{
+    if (fonts == nullptr) {
+        fonts = new Fonts();
+        fonts->wide = juce::Typeface::createSystemTypefaceFor(BinaryData::MichromaRegular_ttf, BinaryData::MichromaRegular_ttfSize);
+        fonts->semi = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize);
+    }
+    return *fonts;
+}
+void Fonts::release() { delete fonts; fonts = nullptr; }
+juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(wide).withHeight(h)); }
+juce::Font Fonts::small(float h) const { return juce::Font(juce::FontOptions(semi).withHeight(h)); }
+static void releaseBackground();
+UiResources::~UiResources() { Fonts::release(); fb_art::releaseCaches(); releaseBackground(); }
+
+/* ---------------------------------------------------------------------------------------- control --- */
+float Control::value() const { return panel.proc.value(param); }
+float Control::norm() const { return (value() - ba::minOf(param)) / juce::jmax(1.0f, ba::maxOf(param) - ba::minOf(param)); }
+void Control::setValue(float v)
+{
+    auto *p = panel.proc.param(param);
+    p->setValueNotifyingHost(p->convertTo0to1(juce::jlimit(ba::minOf(param), ba::maxOf(param), v)));
+    panel.touched(param);
+}
+bool Control::hostMenu(const juce::MouseEvent &e)
+{
+    menuClick = e.mods.isPopupMenu();
+    if (!menuClick) return false;
+    if (auto *ed = findParentComponentOfClass<juce::AudioProcessorEditor>())
+        if (auto *host = ed->getHostContext())
+            if (auto menu = host->getContextMenuForParameter(panel.proc.param(param)))
+                menu->showNativeMenu(ed->getMouseXYRelative());
+    return true;
+}
+void Control::begin() { panel.proc.param(param)->beginChangeGesture(); panel.touched(param); }
+void Control::end() { panel.proc.param(param)->endChangeGesture(); }
+bool Control::changed()
+{
+    float v = value();
+    if (v == drawn) return false;
+    drawn = v;
+    return true;
+}
+
+/* -------------------------------------------------------------------------------------- the knob --- */
+/* seen from above under a desk lamp at the top left: a glossy skirt, the seven-lobed cap (the lobes catching the lamp
+   on the side facing it), its domed top with the lamp's reflection, the white line; each knob its own: a hair of a
+   different turn, its own thumb-polish and a little dust in the valleys between the lobes */
+void ba_ui::paintKnob(juce::Graphics &g, P2 c, float d, float angle, juce::uint32 v)
+{
+    const float R = d * 0.5f, Rs = R * 1.1f;
+    /* the shadow it throws (down and to the right, away from the lamp) */
+    for (int k = 5; k >= 0; --k) {
+        float rr = Rs + (float)k * R * 0.05f;
+        g.setColour(Colour::fromFloatRGBA(0, 0, 0, 0.07f + 0.02f * (float)(5 - k)));
+        g.fillEllipse(c.x - rr + R * 0.06f, c.y - rr + R * 0.1f, rr * 2.0f, rr * 2.0f);
+    }
+    /* the skirt */
+    {
+        juce::ColourGradient sk(Colour(0xff34363b), c.x - Rs * 0.5f, c.y - Rs * 0.6f, Colour(0xff050506), c.x + Rs * 0.7f, c.y + Rs * 0.8f, true);
+        sk.addColour(0.45, Colour(0xff121315));
+        g.setGradientFill(sk);
+        g.fillEllipse(c.x - Rs, c.y - Rs, Rs * 2.0f, Rs * 2.0f);
+        juce::Path rim;
+        rim.addCentredArc(c.x, c.y, Rs - 0.8f, Rs - 0.8f, 0.0f, -2.6f, -0.3f, true);
+        g.setColour(Colour(0x55ffffff));
+        g.strokePath(rim, juce::PathStrokeType(1.1f));
+        juce::Path rim2;
+        rim2.addCentredArc(c.x, c.y, Rs - 0.5f, Rs - 0.5f, 0.0f, 0.6f, 2.5f, true);
+        g.setColour(Colour(0x22ffffff));
+        g.strokePath(rim2, juce::PathStrokeType(0.8f));
+    }
+    /* the lobed cap: seven rounded lobes, concave between them; its flat top a little smaller (the sides taper) */
+    const int N = 7;
+    const float rot = angle + (hashF(v * 3u + 1u) - 0.5f) * 0.06f;
+    auto rad = [&](float phi) {
+        float t = 0.5f + 0.5f * std::cos((float)N * (phi - rot));
+        t = std::pow(t, 1.8f);
+        return 0.84f + 0.16f * t;
+    };
+    const int M = 252;
+    auto contour = [&](float k) {
+        juce::Path p;
+        for (int i = 0; i <= M; ++i) {
+            float phi = (float)i / (float)M * 2.0f * PI, rr = R * k * rad(phi);
+            P2 q(c.x + std::sin(phi) * rr, c.y - std::cos(phi) * rr);
+            if (i == 0) p.startNewSubPath(q); else p.lineTo(q);
+        }
+        p.closeSubPath();
+        return p;
+    };
+    const float KT = 0.84f;                                   /* the top's size against the foot of the lobes */
+    juce::Path body = contour(1.0f), top = contour(KT);
+    g.setColour(Colour(0xff050506));
+    g.fillPath(body);
+    /* the sides, a strip at a time: each lights by how much it faces the lamp; the far side a faint room light */
+    {
+        const P2 L(-0.62f, -0.78f);
+        for (int i = 0; i < M; ++i) {
+            float p0 = (float)i / (float)M * 2.0f * PI, p1 = (float)(i + 1) / (float)M * 2.0f * PI;
+            float r0 = R * rad(p0), r1 = R * rad(p1);
+            P2 o0(c.x + std::sin(p0) * r0, c.y - std::cos(p0) * r0), o1(c.x + std::sin(p1) * r1, c.y - std::cos(p1) * r1);
+            P2 i0(c.x + std::sin(p0) * r0 * KT, c.y - std::cos(p0) * r0 * KT), i1(c.x + std::sin(p1) * r1 * KT, c.y - std::cos(p1) * r1 * KT);
+            P2 t = o1 - o0;                                     /* the outline's normal: the side's facing */
+            float len = std::sqrt(t.x * t.x + t.y * t.y);
+            if (len < 1e-4f) continue;
+            P2 n(t.y / len, -t.x / len);
+            float f = n.x * L.x + n.y * L.y;
+            float lit = f > 0.0f ? 0.35f * f * f + 0.65f * std::pow(f, 8.0f) : 0.0f;
+            float back = f < -0.7f ? (-f - 0.7f) * 0.12f : 0.0f;
+            /* (opaque, a little wider than its share: the strips overlap without seams) */
+            P2 e = (o1 - o0) * 0.35f, ei = (i1 - i0) * 0.35f;
+            juce::Path q;
+            q.startNewSubPath(o0 - e); q.lineTo(o1 + e); q.lineTo(i1 + ei); q.lineTo(i0 - ei); q.closeSubPath();
+            float b = juce::jlimit(0.0f, 0.8f, 0.04f + 0.62f * lit + back);
+            g.setColour(Colour(0xff050506).interpolatedWith(Colour(0xffa3a7b0), b));
+            g.fillPath(q);
+        }
+    }
+    /* the flat top: deep black, the lamp a soft wide glow on the near side and a sharp window on the edge */
+    {
+        juce::ColourGradient tg(Colour(0xff26282d), c.x - R * 0.55f, c.y - R * 0.6f, Colour(0xff030304), c.x + R * 0.35f, c.y + R * 0.45f, false);
+        tg.addColour(0.55, Colour(0xff0a0a0c));
+        g.setGradientFill(tg);
+        g.fillPath(top);
+        g.setColour(Colour(0x55ffffff));
+        g.strokePath(top, juce::PathStrokeType(0.7f));
+        g.saveState();
+        g.reduceClipRegion(top);
+        juce::ColourGradient sh(Colour(0x22ffffff), c.x - R * 0.5f, c.y - R * 0.55f, Colour(0x00ffffff), c.x - R * 0.05f, c.y - R * 0.05f, true);
+        g.setGradientFill(sh);
+        g.fillPath(top);
+        juce::Path wc;                                        /* (the lamp: a thin bright arc near the top's edge) */
+        wc.addCentredArc(c.x, c.y, R * 0.7f, R * 0.7f, 0.0f, -1.05f, -0.35f, true);
+        g.setColour(Colour(0x40ffffff));
+        g.strokePath(wc, juce::PathStrokeType(R * 0.05f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(Colour(0x70ffffff));
+        g.strokePath(wc, juce::PathStrokeType(R * 0.018f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                     juce::AffineTransform::rotation(0.0f, c.x, c.y));
+        if (hashF(v + 11u) > 0.45f) {                         /* (thumb polish: a soft sheen, no edge) */
+            P2 tc(c.x - R * 0.1f + R * 0.3f * hashF(v + 2u), c.y + R * 0.15f);
+            juce::ColourGradient tp(Colour(0x10ffffff), tc.x, tc.y, Colour(0x00ffffff), tc.x + R * 0.35f, tc.y, true);
+            g.setGradientFill(tp);
+            g.fillEllipse(tc.x - R * 0.35f, tc.y - R * 0.35f, R * 0.7f, R * 0.7f);
+        }
+        g.restoreState();
+    }
+    /* dust in some of the valleys */
+    for (int k = 0; k < N; ++k) {
+        juce::uint32 h = hashU(v * 7u + (juce::uint32)k);
+        if ((h & 3u) != 0u) continue;
+        float va = rot + ((float)k + 0.5f) * 2.0f * PI / (float)N, vr = R * 0.76f;
+        g.setColour(Colour(0x48a7a29a));
+        g.fillEllipse(c.x + std::sin(va) * vr - 0.7f, c.y - std::cos(va) * vr - 0.6f, 1.4f, 1.2f);
+    }
+    /* the line: across the top and over the lobe's edge; some of them a little worn */
+    {
+        float wear = hashF(v + 5u);
+        float sx = std::sin(rot), sy = -std::cos(rot), w = R * 0.075f;
+        Colour paint = Colour(0xfff4f3ee).interpolatedWith(Colour(0xffd9d3c6), wear * 0.6f);
+        g.setColour(Colour(0x70000000));
+        g.drawLine(c.x + sx * R * 0.2f + 0.4f, c.y + sy * R * 0.2f + 0.7f, c.x + sx * R * 0.86f + 0.4f, c.y + sy * R * 0.86f + 0.7f, w + 0.6f);
+        juce::Path ptr;
+        ptr.startNewSubPath(c.x + sx * R * 0.2f, c.y + sy * R * 0.2f);
+        ptr.lineTo(c.x + sx * R * 0.8f, c.y + sy * R * 0.8f);
+        g.setColour(paint.withAlpha(0.95f));
+        g.strokePath(ptr, juce::PathStrokeType(w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(paint.withMultipliedBrightness(0.6f).withAlpha(0.8f - 0.4f * wear));
+        g.drawLine(c.x + sx * R * 0.8f, c.y + sy * R * 0.8f, c.x + sx * R * 0.98f, c.y + sy * R * 0.98f, w * 0.85f);
+    }
+}
+
+void Knob::paint(juce::Graphics &g)
+{
+    float a = -SWEEP + 2.0f * SWEEP * norm();
+    paintKnob(g, getLocalBounds().toFloat().getCentre(), d, a, variant);
+}
+void Knob::mouseDown(const juce::MouseEvent &e) { if (hostMenu(e)) return; startV = value(); begin(); }
+void Knob::mouseDrag(const juce::MouseEvent &e)
+{
+    if (menuClick || e.mods.isPopupMenu()) return;
+    float range = ba::maxOf(param) - ba::minOf(param);
+    float sens = e.mods.isShiftDown() ? 900.0f : 220.0f;
+    if (ba::isList(param) || param == ba::G_STYLE || param == ba::G_ON) sens = juce::jmax(60.0f, 30.0f * range);
+    setValue(startV - (float)e.getDistanceFromDragStartY() / sens * range);
+}
+void Knob::mouseUp(const juce::MouseEvent &) { if (!menuClick) end(); menuClick = false; }
+void Knob::mouseDoubleClick(const juce::MouseEvent &e)
+{
+    if (e.mods.isPopupMenu()) return;
+    begin(); setValue(ba::defaultOf(param)); end();
+}
+void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
+{
+    float range = ba::maxOf(param) - ba::minOf(param);
+    float step = ba::isList(param) || param == ba::G_STYLE ? (w.deltaY > 0 ? 1.0f : -1.0f) : w.deltaY * 0.05f * range;
+    begin(); setValue(value() + step); end();
+}
+
+/* -------------------------------------------------------------------------------------- encoders --- */
+void Encoder::paint(juce::Graphics &g) { paintKnob(g, getLocalBounds().toFloat().getCentre(), d, angle, variant); }
+void Encoder::turn(int n)
+{
+    if (n == 0) return;
+    angle += (float)n * 2.0f * PI / 24.0f;
+    repaint();
+    if (onTurn) onTurn(n);
+}
+void Encoder::mouseDown(const juce::MouseEvent &e) { lastY = e.getPosition().y; dragged = false; }
+void Encoder::mouseDrag(const juce::MouseEvent &e)
+{
+    const int px = e.mods.isShiftDown() ? 24 : 10;
+    int dy = lastY - e.getPosition().y;
+    if (std::abs(dy) >= px) {
+        dragged = true;
+        turn(dy / px);
+        lastY -= (dy / px) * px;
+    }
+}
+void Encoder::mouseUp(const juce::MouseEvent &e)
+{
+    if (!dragged && !e.mods.isPopupMenu() && onPush) onPush();
+}
+void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
+{
+    wheelRest += w.deltaY * 8.0f;
+    int n = (int)wheelRest;
+    if (n == 0 && std::abs(w.deltaY) > 0.0f) n = w.deltaY > 0 ? 1 : -1, wheelRest = 0.0f;
+    else wheelRest -= (float)n;
+    turn(n);
+}
+
+/* ---------------------------------------------------------------------------------------- toggles --- */
+int Toggle::position() const
+{
+    int i = juce::roundToInt(value());
+    /* WAVE: up the square, the middle the saw, down the triangle; LP/BP: up BP, down LP */
+    return ways == 3 ? 2 - juce::jlimit(0, 2, i) : (i ? 0 : 1);
+}
+void Toggle::setPosition(int pos)
+{
+    begin();
+    setValue(ways == 3 ? (float)(2 - pos) : (pos == 0 ? 1.0f : 0.0f));
+    end();
+    repaint();
+}
+void Toggle::paint(juce::Graphics &g)
+{
+    auto c = getLocalBounds().toFloat().getCentre();
+    fb_art::toggleMount(g, c, 15.0f, variant);
+    int p = position();
+    P2 tilt = p == 0 ? P2(0.0f, -1.0f) : (ways == 3 && p == 1) ? P2(0.0f, -0.08f) : P2(0.0f, 1.0f);
+    fb_art::toggleBat(g, c, tilt, 25.0f, variant);
+}
+void Toggle::mouseDown(const juce::MouseEvent &e)
+{
+    if (hostMenu(e)) return;
+    float y = e.position.y / (float)getHeight();
+    if (ways == 3) setPosition(y < 0.36f ? 0 : y > 0.64f ? 2 : 1);
+    else setPosition(position() == 0 ? 1 : 0);
+}
+
+/* ------------------------------------------------------------------------------------------- pads --- */
+/* frosted pink-grey silicone; lit, the light comes from inside: white-hot in the middle, red to the rim, a glow on the
+   panel around it (inside the component: it has room for it) */
+void Pad::paint(juce::Graphics &g)
+{
+    auto c = getLocalBounds().toFloat().getCentre();
+    c.y += down ? 0.8f : 0.0f;
+    const float L = juce::jlimit(0.0f, 1.0f, shown), R = capD * 0.5f;
+    const float tw = (hashF(variant) - 0.5f) * 0.6f, dx = (hashF(variant + 3u) - 0.5f) * 0.8f;
+    c.x += dx;
+    if (L > 0.0f) {                                           /* the glow on the panel */
+        float gr = juce::jmin((float)getWidth(), (float)getHeight()) * 0.5f - 1.0f;
+        juce::ColourGradient gl(LIT.withAlpha(0.42f * L), c.x, c.y, LIT.withAlpha(0.0f), c.x + gr, c.y, true);
+        gl.addColour(R / gr, LIT.withAlpha(0.3f * L));
+        g.setGradientFill(gl);
+        g.fillEllipse(c.x - gr, c.y - gr, gr * 2.0f, gr * 2.0f);
+    }
+    /* its seat: a dark ring where it comes out of the panel */
+    g.setColour(Colour(0xc0000000));
+    g.fillEllipse(c.x - R - 1.6f, c.y - R - 1.2f, (R + 1.6f) * 2.0f, (R + 1.6f) * 2.0f);
+    /* the cap */
+    Colour edge = Colour(0xff5d5051).interpolatedWith(LIT.withMultipliedBrightness(0.75f), L);
+    Colour mid = Colour(0xff9c8b8c).interpolatedWith(LIT.withMultipliedSaturation(0.75f).brighter(0.35f), L);
+    Colour hot = Colour(0xffb8a8a8).interpolatedWith(Colour(0xfffff0ea), L);
+    juce::ColourGradient cg(hot, c.x - R * 0.1f, c.y - R * 0.15f + tw, edge, c.x + R, c.y + R * 0.2f, true);
+    cg.addColour(0.55, mid);
+    g.setGradientFill(cg);
+    g.fillEllipse(c.x - R, c.y - R, R * 2.0f, R * 2.0f);
+    /* frosted: the lamp as a soft sheen, top left, and the rim's edge */
+    juce::ColourGradient sh(Colour::fromFloatRGBA(1, 1, 1, 0.28f - 0.12f * L), c.x - R * 0.45f, c.y - R * 0.55f,
+                            Colour::fromFloatRGBA(1, 1, 1, 0.0f), c.x - R * 0.45f + R * 0.7f, c.y - R * 0.55f, true);
+    g.setGradientFill(sh);
+    g.fillEllipse(c.x - R * 0.92f, c.y - R * 0.92f, R * 1.84f, R * 1.84f);
+    g.setColour(Colour::fromFloatRGBA(0, 0, 0, 0.35f - 0.2f * L));
+    g.drawEllipse(c.x - R + 0.5f, c.y - R + 0.5f, R * 2.0f - 1.0f, R * 2.0f - 1.0f, 1.0f);
+    /* fingers: the middle a little polished, some dirt at the bottom */
+    g.setColour(Colour::fromFloatRGBA(1, 1, 1, 0.06f));
+    g.fillEllipse(c.x - R * 0.35f, c.y - R * 0.25f, R * 0.7f, R * 0.5f);
+    if (hashF(variant + 9u) > 0.5f) {
+        g.setColour(Colour(0x22201812));
+        g.fillEllipse(c.x - R * 0.5f, c.y + R * 0.55f, R, R * 0.3f);
+    }
+}
+void Pad::mouseDown(const juce::MouseEvent &e)
+{
+    down = true;
+    repaint();
+    if (onPress) onPress(e);
+}
+void Pad::mouseUp(const juce::MouseEvent &) { down = false; repaint(); }
+
+void Led::paint(juce::Graphics &g) { fb_art::led(g, getLocalBounds().toFloat().getCentre(), 4.6f, juce::jlimit(0.0f, 1.0f, shown), col); }
+
+/* ----------------------------------------------------------------------------------- 14 segments --- */
+static void segPath(juce::Path &p, char s, juce::Rectangle<float> r, float t)
+{
+    const float x0 = r.getX(), x1 = r.getRight(), y0 = r.getY(), y1 = r.getBottom(), xm = r.getCentreX(), ym = r.getCentreY();
+    const float sl = 0.1f * r.getWidth();                    /* (a slant: italic digits) */
+    auto X = [&](float x, float y) { return x + sl * (ym - y) / (r.getHeight() * 0.5f); };
+    auto bar = [&](float ax, float ay, float bx, float by) {
+        P2 a(X(ax, ay), ay), b(X(bx, by), by);
+        P2 d = b - a;
+        float len = std::sqrt(d.x * d.x + d.y * d.y);
+        if (len < 1e-3f) return;
+        P2 u = d / len, n(-u.y, u.x);
+        float h = t * 0.5f;
+        a += u * (h * 1.1f); b -= u * (h * 1.1f);
+        p.startNewSubPath(a);
+        p.lineTo(a + u * h + n * h); p.lineTo(b - u * h + n * h); p.lineTo(b); p.lineTo(b - u * h - n * h); p.lineTo(a + u * h - n * h);
+        p.closeSubPath();
+    };
+    switch (s) {
+    case 'a': bar(x0, y0, x1, y0); break;
+    case 'b': bar(x1, y0, x1, ym); break;
+    case 'c': bar(x1, ym, x1, y1); break;
+    case 'd': bar(x0, y1, x1, y1); break;
+    case 'e': bar(x0, ym, x0, y1); break;
+    case 'f': bar(x0, y0, x0, ym); break;
+    case 'g': bar(x0, ym, xm, ym); break;
+    case 'G': bar(xm, ym, x1, ym); break;
+    case 'h': bar(x0 + t, y0 + t, xm - t * 0.3f, ym - t * 0.6f); break;
+    case 'i': bar(xm, y0, xm, ym); break;
+    case 'j': bar(x1 - t, y0 + t, xm + t * 0.3f, ym - t * 0.6f); break;
+    case 'k': bar(x0 + t, y1 - t, xm - t * 0.3f, ym + t * 0.6f); break;
+    case 'l': bar(xm, ym, xm, y1); break;
+    case 'm': bar(x1 - t, y1 - t, xm + t * 0.3f, ym + t * 0.6f); break;
+    default: break;
+    }
+}
+void Seg14::paint(juce::Graphics &g)
+{
+    auto r = getLocalBounds().toFloat();
+    /* the window: a black bezel, behind it red smoked glass */
+    g.setColour(Colour(0xff000000)); g.fillRoundedRectangle(r, 3.0f);
+    auto in = r.reduced(4.0f);
+    juce::ColourGradient gl(Colour(0xff2a0607), in.getX(), in.getY(), Colour(0xff120203), in.getX(), in.getBottom(), false);
+    g.setGradientFill(gl); g.fillRoundedRectangle(in, 2.0f);
+    const float cw = (in.getWidth() - 18.0f) / 3.0f, chh = in.getHeight() - 22.0f, t = cw * 0.13f;
+    const juce::String all = "abcdefgGhijklm";
+    for (int ch = 0; ch < 3; ++ch) {
+        auto cell = juce::Rectangle<float>(in.getX() + 9.0f + cw * (float)ch + cw * 0.14f, in.getY() + 11.0f, cw * 0.72f, chh);
+        /* the dark segments shine through a little */
+        juce::Path off;
+        for (int i = 0; i < all.length(); ++i) segPath(off, (char)all[i], cell, t);
+        g.setColour(Colour(0x30ff3020)); g.fillPath(off);
+        char c = ch < text.length() ? (char)text[ch] : ' ';
+        juce::Path on;
+        for (const char *s = segsOf(c); *s; ++s) segPath(on, *s, cell, t);
+        if (on.isEmpty()) continue;
+        for (int k = 3; k >= 1; --k) {                          /* the glow, soft and round */
+            g.setColour(LIT.withAlpha(0.09f));
+            g.strokePath(on, juce::PathStrokeType(t * 0.55f * (float)k, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour(Colour(0xffff4a36)); g.fillPath(on);
+        g.setColour(Colour(0x80ffd2c8));
+        g.strokePath(on, juce::PathStrokeType(t * 0.18f));
+    }
+    /* the glass: a soft wide reflection of the lamp, brighter at the top, the bezel's shadow at the bottom */
+    juce::ColourGradient rf(Colour(0x26ffffff), in.getX(), in.getY(), Colour(0x00ffffff), in.getX(), in.getY() + in.getHeight() * 0.45f, false);
+    g.setGradientFill(rf); g.fillRoundedRectangle(in.withHeight(in.getHeight() * 0.45f), 2.0f);
+    juce::ColourGradient lamp(Colour(0x14ffffff), in.getX() + in.getWidth() * 0.25f, in.getY(), Colour(0x00ffffff), in.getX() + in.getWidth() * 0.6f, in.getBottom(), false);
+    g.setGradientFill(lamp); g.fillRoundedRectangle(in, 2.0f);
+    juce::ColourGradient bs(Colour(0x00000000), in.getX(), in.getBottom() - 8.0f, Colour(0x90000000), in.getX(), in.getBottom(), false);
+    g.setGradientFill(bs); g.fillRoundedRectangle(in, 2.0f);
+}
+
+/* ---------------------------------------------------------------------------------- dot matrix --- */
+void DotDisplay::paint(juce::Graphics &g)
+{
+    auto r = getLocalBounds().toFloat();
+    g.setColour(Colour(0x50ffffff)); g.fillRoundedRectangle(r.translated(0, 1.0f), 4.0f);
+    g.setColour(Colour(0xff020202)); g.fillRoundedRectangle(r, 4.0f);
+    auto in = r.reduced(5.0f);
+    juce::ColourGradient gl(Colour(0xff180405), in.getX(), in.getY(), Colour(0xff0a0101), in.getRight(), in.getBottom(), false);
+    g.setGradientFill(gl); g.fillRoundedRectangle(in, 2.5f);
+    const int cols = 20, rows = 2;
+    float pitch = std::min((in.getWidth() - 10.0f) / (float)(cols * 6 - 1), (in.getHeight() - 10.0f) / (float)(rows * 8 - 1));
+    float ox = in.getX() + (in.getWidth() - pitch * (float)(cols * 6 - 1)) * 0.5f;
+    float oy = in.getY() + (in.getHeight() - pitch * (float)(rows * 8 - 1)) * 0.5f;
+    float dot = pitch * 0.8f;
+    for (int line = 0; line < rows; line++) {
+        auto t = (line == 0 ? line1 : line2).toUpperCase();
+        for (int ch = 0; ch < cols; ch++) {
+            char c = ch < t.length() ? (char)t[ch] : ' ';
+            auto *gl7 = glyph(c);
+            for (int y = 0; y < 7; y++)
+                for (int x = 0; x < 5; x++) {
+                    bool on = gl7 && ((gl7[y] >> (4 - x)) & 1);
+                    float px = ox + pitch * (float)(ch * 6 + x), py = oy + pitch * (float)(line * 8 + y);
+                    if (on) {
+                        g.setColour(LIT.withAlpha(0.2f)); g.fillEllipse(px - dot * 0.45f, py - dot * 0.45f, dot * 1.9f, dot * 1.9f);
+                        g.setColour(Colour(0xffff4a36)); g.fillEllipse(px, py, dot, dot);
+                    } else {
+                        g.setColour(Colour(0xff2a0806)); g.fillEllipse(px, py, dot, dot);
+                    }
+                }
+        }
+    }
+    juce::ColourGradient rf(Colour(0x1effffff), in.getX(), in.getY(), Colour(0x00ffffff), in.getX(), in.getY() + in.getHeight() * 0.5f, false);
+    g.setGradientFill(rf); g.fillRoundedRectangle(in, 2.5f);
+}
+
+/* ------------------------------------------------------------------------------------------ panel --- */
+Panel::Panel(BaProcessor &p) : proc(p)
+{
+    setSize(W, H);
+    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    build();
+    midiSeen = proc.midiNoteCount.load();
+    startTimerHz(30);
+}
+Panel::~Panel() { stopTimer(); }
+
+void Panel::touched(int i) { lastTouched = i; touchedAt = juce::Time::getMillisecondCounter(); }
+void Panel::message(const juce::String &d, const juce::String &s)
+{
+    msgDots = d;
+    msgSeg = s;
+    msgAt = juce::Time::getMillisecondCounter();
+}
+
+Knob *Panel::knob(int param, P2 c, float d, const juce::String &label, float ring)
+{
+    auto *k = new Knob(*this, param, d, hashU((juce::uint32)param * 2654435761u + 0x5eedu));
+    owned.emplace_back(k); controls.push_back(k); addAndMakeVisible(k);
+    float s = d * 1.1f + 18.0f;
+    k->setBounds(juce::Rectangle<float>(c.x - s * 0.5f, c.y - s * 0.5f, s, s).toNearestInt());
+    if (ring > 0.0f) scales.push_back({ c, ring, c.y > EY });
+    if (label.isNotEmpty()) {
+        const bool strip = c.y > EY;
+        float lh = strip ? 15.0f : 17.0f;
+        float y = strip ? c.y + ring + 6.0f : c.y + ring + 10.0f;
+        prints.push_back({ label, { c.x - 90.0f, y, 180.0f, lh + 2.0f }, lh, strip });
+    }
+    return k;
+}
+
+Pad *Panel::pad(P2 c, float d, float margin)
+{
+    auto *b = new Pad(d, hashU((juce::uint32)(c.x * 131.0f + c.y * 17.0f)));
+    owned.emplace_back(b); pads.push_back(b); addAndMakeVisible(b);
+    float s = d + margin * 2.0f;
+    b->setBounds(juce::Rectangle<float>(c.x - s * 0.5f, c.y - s * 0.5f, s, s).toNearestInt());
+    return b;
+}
+
+juce::String Panel::noteName(int n) const
+{
+    n = juce::jlimit(0, 127, n);
+    return juce::String(BA_NOTE_NAME[n % 12]) + juce::String(n / 12 - 2);   /* (C3 = 60, as the hardware counts) */
+}
+
+void Panel::build()
+{
+    auto print = [&](const juce::String &t, P2 c, float h = 17.0f, float w = 180.0f) {
+        prints.push_back({ t, { c.x - w * 0.5f, c.y - h * 0.5f, w, h + 2.0f }, h, c.y > EY });
+    };
+    /* ------------------------------------------------------- the rear sockets' names (print) --- */
+    const float rearX[12] = { 222, 418, 615, 742, 940, 1225, 1422, 1552, 1680, 1808, 1937, 2243 };
+    const char *rearN[12] = { "12V DC", "OFF / ON", "CLK IN", "CLK OUT", "MIDI IN", "MIDI OUT", "CV OUT", "GATE OUT",
+                              "CV IN", "GATE IN", "C.OFF CV", "MAIN OUT" };
+    for (int i = 0; i < 12; i++) print(rearN[i], PP(rearX[i], 192), 12.5f, 120.0f);
+
+    /* ----------------------------------------------------------------------------- the knobs --- */
+    const float BIG = 2.0f * 84.0f, MIDD = 2.0f * 71.0f, SM = 2.0f * 60.0f;
+    knob(P_DRIVE, PP(360, 455), BIG, "DRIVE", 106.0f);
+    knob(P_DETUNE, PP(678, 525), MIDD, "DETUNE", 92.0f);
+    knob(P_VREL, PP(970, 520), SM, "VCA ENV", 78.0f);
+    knob(P_FDECAY, PP(1535, 520), SM, "VCF ENV", 78.0f);
+    knob(P_RESON, PP(1828, 525), MIDD, "RESONANCE", 92.0f);
+    knob(P_CUTOFF, PP(2143, 455), BIG, "CUTOFF", 106.0f);
+    knob(P_FMLVL, PP(268, 820), SM, "FM LVL", 77.0f);
+    knob(P_SUB, PP(563, 820), SM, "SUB LVL", 77.0f);
+    knob(P_NOISE, PP(855, 820), SM, "NOISE LVL", 77.0f);
+    knob(P_LRATE, PP(1650, 820), SM, "LFO RATE", 77.0f);
+    knob(P_LFOLVL, PP(1945, 820), SM, "LFO LVL", 77.0f);
+    knob(P_FDEPTH, PP(2240, 820), SM, "ENV LVL", 77.0f);
+    /* the two encoders */
+    for (int k = 0; k < 2; k++) {
+        auto *e = new Encoder(SM, hashU(0xE0u + (juce::uint32)k));
+        owned.emplace_back(e); addAndMakeVisible(e);
+        P2 c = PP(k ? 1400.0f : 1107.0f, 900.0f);
+        float s = SM * 1.1f + 18.0f;
+        e->setBounds(juce::Rectangle<float>(c.x - s * 0.5f, c.y - s * 0.5f, s, s).toNearestInt());
+        scales.push_back({ c, 77.0f, false });
+        print(k ? "BACK/NOTE" : "SELECT/GATE", { c.x, c.y + 77.0f + 18.5f });
+        e->setName(k ? "BACK/NOTE" : "SELECT/GATE");
+        if (k) { e->onTurn = [this](int n) { turnBack(n); }; e->onPush = [this] { selected = -1; message("STEP: NONE CHOSEN", "---"); }; }
+        else { e->onTurn = [this](int n) { turnSelect(n); }; e->onPush = [this] { if (mode != NORMAL) setMode(NORMAL); }; }
+    }
+    /* ------------------------------------------------------------------- the toggles, the LEDs --- */
+    {
+        auto *t = new Toggle(*this, P_WAVE, 3, 0x51u);
+        owned.emplace_back(t); controls.push_back(t); addAndMakeVisible(t);
+        t->setBounds(juce::Rectangle<float>(0, 0, 50, 92).withCentre(PP(1190, 522)).toNearestInt());
+        auto *t2 = new Toggle(*this, P_FMODE, 2, 0x77u);
+        owned.emplace_back(t2); controls.push_back(t2); addAndMakeVisible(t2);
+        t2->setBounds(juce::Rectangle<float>(0, 0, 50, 92).withCentre(PP(1308, 522)).toNearestInt());
+        print("BP", PP(1380, 482), 13.0f, 40.0f);
+        print("LP", PP(1380, 565), 13.0f, 40.0f);
+    }
+    auto led = [&](P2 c, Colour col, std::function<float()> f) {
+        auto *l = new Led(col);
+        owned.emplace_back(l); leds.push_back(l); addAndMakeVisible(l);
+        l->level = std::move(f);
+        l->setBounds(juce::Rectangle<float>(0, 0, 18, 18).withCentre(c).toNearestInt());
+    };
+    led(PP(1078, 405), LIT, [this] { return proc.vcaNow.load(); });
+    led(PP(1638, 402), AMBER, [this] { return proc.vcfNow.load(); });
+    led(PP(1757, 708), LIT, [this] { return 0.5f + 0.5f * proc.lfoNow.load(); });
+    /* the display */
+    addAndMakeVisible(seg);
+    seg.setBounds(juce::Rectangle<float>(PX(1108), PY(622), PX(1395) - PX(1108), PY(748) - PY(622)).toNearestInt());
+
+    /* ------------------------------------------------------------------ the small round buttons --- */
+    const float SMALL_D = 34.0f, SM_M = 14.0f;
+    auto *b = pad(PP(226, 1035), SMALL_D, SM_M);
+    b->onPress = [this](const juce::MouseEvent &) { pressShift(); };
+    b->lit = [this] { return shift ? 1.0f : mode != NORMAL ? ((blink / 8) % 2 ? 0.55f : 0.15f) : 0.0f; };
+    b = pad(PP(362, 1035), SMALL_D, SM_M);                   /* PLAY */
+    b->onPress = [this](const juce::MouseEvent &e) {
+        if (proc.hostPlaying.load()) { message("THE HOST PLAYS", "DAW"); return; }
+        if (shift || e.mods.isShiftDown()) { shift = false; proc.stop(); proc.play(); message("FROM THE FIRST STEP", "1"); return; }
+        if (proc.running.load()) proc.pause(); else proc.play();
+    };
+    b->lit = [this] { return proc.running.load() ? (proc.stepNow.load() % 4 == 0 ? 1.0f : 0.6f) : proc.paused.load() ? ((blink / 8) % 2 ? 0.7f : 0.1f) : 0.0f; };
+    b = pad(PP(498, 1035), SMALL_D, SM_M);                   /* STOP */
+    b->onPress = [this](const juce::MouseEvent &) { if (!proc.hostPlaying.load()) proc.stop(); };
+    b->lit = [this] { return !proc.running.load() && !proc.paused.load() ? 0.45f : 0.0f; };
+    b = pad(PP(636, 1035), SMALL_D, SM_M);                   /* REC */
+    b->onPress = [this](const juce::MouseEvent &) {
+        rec = !rec;
+        message(rec ? "REC: PLAY A KEY - IT LANDS ON THE STEP" : "REC OFF", rec ? "REC" : "OFF");
+        if (rec && selected < 0) selected = page * 16;
+    };
+    b->lit = [this] { return rec ? ((blink / 6) % 2 ? 1.0f : 0.5f) : 0.0f; };
+    print("SHIFT", PP(226, 1089), 13.0f, 90.0f);
+    b = pad(PP(1868, 1035), SMALL_D, SM_M);
+    b->onPress = [this](const juce::MouseEvent &) { page = (page + 3) % 4; message("BAR " + juce::String(page + 1), "B " + juce::String(page + 1)); };
+    b->lit = [this] { return page > 0 ? 0.3f : 0.0f; };
+    b = pad(PP(2006, 1035), SMALL_D, SM_M);
+    b->onPress = [this](const juce::MouseEvent &) { page = (page + 1) % 4; message("BAR " + juce::String(page + 1), "B " + juce::String(page + 1)); };
+    b->lit = [this] { return page < 3 ? 0.3f : 0.0f; };
+    print("BAR", PP(1937, 1089), 15.0f, 80.0f);
+    for (int k = 0; k < 2; k++) {
+        b = pad(PP(k ? 2281.0f : 2143.0f, 1035), SMALL_D, SM_M);
+        b->onPress = [this, k](const juce::MouseEvent &) {
+            const int d = k ? 12 : -12;
+            if (selected >= 0) {
+                editSel([d](ba_step &s) { s.note = (uint8_t)juce::jlimit(12, 108, s.note + d); });
+                auto n = proc.patch().seq[selected].note;
+                message("STEP " + juce::String(selected + 1) + ": " + noteName(n), noteName(n));
+                proc.previewNote(n);
+            } else {
+                for (auto &s : proc.patch().seq) s.note = (uint8_t)juce::jlimit(12, 108, s.note + d);
+                message(k ? "PATTERN +1 OCTAVE" : "PATTERN -1 OCTAVE", k ? "+12" : "-12");
+            }
+        };
+        b->lit = [] { return 0.0f; };
+        print(k ? "+1 OCT" : "-1 OCT", PP(k ? 2281.0f : 2143.0f, 1089), 15.0f, 100.0f);
+    }
+
+    /* ----------------------------------------------------------------------- the step buttons --- */
+    for (int i = 0; i < 16; i++) {
+        auto *s = pad({ stepX(i), STEP_Y }, 50.0f, 18.0f);
+        s->onPress = [this, i](const juce::MouseEvent &e) { pressStep(i, e.mods.isPopupMenu()); };
+        s->lit = [this, i] { return stepLed(i); };
+        s->setName(STEP_FN[i]);
+        print(STEP_FN[i], { stepX(i), PY(1251) }, 14.0f, 92.0f);
+    }
+
+    /* ================================================================== the EXTRA strip === */
+    auto head = [&](const juce::String &t, float x0, float x1) {
+        boxes.push_back({ t, { x0, EY + 12.0f, x1 - x0, (float)H - EY - 24.0f }, { (x0 + x1) * 0.5f - 70.0f, EY + 16.0f, 140.0f, 20.0f } });
+    };
+    const float R1 = EY + 98.0f, R2 = EY + 210.0f, MINI = 54.0f, MR = 36.0f;
+    head("PATCH", 20, 470);
+    addAndMakeVisible(dots);
+    dots.setBounds(36, (int)EY + 52, 418, 76);
+    dots.onClick = [this] {
+        juce::PopupMenu menu;
+        int cur = proc.getCurrentProgram();
+        for (int i = 0; i < proc.getNumPrograms(); i++)
+            menu.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + proc.getProgramName(i), true, i == cur);
+        menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&dots), [this](int r) {
+            if (r > 0) { proc.setCurrentProgram(r - 1); selected = -1; message("PATCH " + proc.getProgramName(r - 1)); }
+        });
+    };
+    auto eb = [&](float x, const char *label) {
+        auto *p = pad({ x, EY + 192.0f }, 30.0f, 12.0f);
+        print(label, { x, EY + 228.0f }, 14.0f, 90.0f);
+        p->lit = [] { return 0.0f; };
+        p->setName(label);
+        return p;
+    };
+    eb(80, "<")->onPress = [this](const juce::MouseEvent &) { int n = proc.getNumPrograms(); proc.setCurrentProgram((proc.getCurrentProgram() + n - 1) % n); selected = -1; };
+    eb(168, ">")->onPress = [this](const juce::MouseEvent &) { proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); selected = -1; };
+    eb(256, "SAVE")->onPress = [this](const juce::MouseEvent &) {
+        auto chooser = std::make_shared<juce::FileChooser>("Save the patch", BaProcessor::patchFolder().getChildFile(proc.patchName() + ".ba55"), "*.ba55");
+        chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                             [this, chooser](const juce::FileChooser &fc) {
+                                 auto f = fc.getResult();
+                                 if (f == juce::File()) return;
+                                 proc.setPatchName(f.getFileNameWithoutExtension());
+                                 message(proc.savePatchFile(f.withFileExtension("ba55")) ? "SAVED " + proc.patchName() : "COULD NOT SAVE");
+                             });
+    };
+    eb(344, "LOAD")->onPress = [this](const juce::MouseEvent &) {
+        auto chooser = std::make_shared<juce::FileChooser>("Load a patch", BaProcessor::patchFolder(), "*.ba55");
+        chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, chooser](const juce::FileChooser &fc) {
+            auto f = fc.getResult();
+            if (f == juce::File()) return;
+            message(proc.loadPatchFile(f) ? "LOADED " + proc.patchName() : "NOT A BA-55 PATCH");
+        });
+    };
+    eb(424, "INIT")->onPress = [this](const juce::MouseEvent &) {
+        ba_patch p;
+        ba_patch_init(&p);
+        proc.loadPatch(p, proc.getCurrentProgram());
+        proc.setPatchName("INIT");
+        message("INIT: AN EMPTY PATCH", "INI");
+    };
+
+    head("LFO + PLAY", 480, 770);
+    knob(P_LSHAPE, { 530, R1 }, MINI, "SHAPE", MR);
+    knob(P_LSYNC, { 625, R1 }, MINI, "SYNC", MR);
+    knob(P_LRESET, { 720, R1 }, MINI, "RESET", MR);
+    knob(P_GLIDE, { 530, R2 }, MINI, "GLIDE", MR);
+    knob(P_SHUFFLE, { 625, R2 }, MINI, "SHUFFLE", MR);
+    knob(ba::X_VOLUME, { 720, R2 }, MINI, "VOLUME", MR);
+
+    head("GROOVE", 780, 1232);
+    {
+        auto *on = pad({ 822, R1 }, 34.0f, 14.0f);
+        on->onPress = [this](const juce::MouseEvent &) {
+            bool v = proc.value(ba::G_ON) < 0.5f;
+            proc.setValue(ba::G_ON, v ? 1.0f : 0.0f);
+            touched(ba::G_ON);
+        };
+        on->lit = [this] {
+            if (proc.value(ba::G_ON) < 0.5f) return 0.0f;
+            int s = proc.grooveStep.load();
+            return s >= 0 && s % 4 == 0 ? 1.0f : 0.6f;
+        };
+        on->setName("ON");
+        print("ON", { 822, R1 + MR + 12.0f }, 15.0f, 60.0f);
+        led({ 822, R2 }, LIT, [this] { return proc.duckNow.load(); });
+        print("PUMP", { 822, R2 + 22.0f }, 13.0f, 60.0f);
+    }
+    knob(ba::G_STYLE, { 900, R1 }, MINI, "STYLE", MR);
+    knob(ba::G_KICK, { 985, R1 }, MINI, "KICK", MR);
+    knob(ba::G_DRUMS, { 1070, R1 }, MINI, "DRUMS", MR);
+    knob(ba::G_HATS, { 1155, R1 }, MINI, "HATS", MR);
+    knob(ba::G_PUMP, { 900, R2 }, MINI, "PUMP", MR);
+    knob(ba::G_REL, { 985, R2 }, MINI, "RELEASE", MR);
+    knob(ba::G_TUNE, { 1070, R2 }, MINI, "TUNE", MR);
+    knob(ba::G_VAR, { 1155, R2 }, MINI, "VAR", MR);
+
+    head("FX", 1242, 1602);
+    knob(P_FX, { 1288, R1 }, MINI, "FX", MR);
+    knob(P_FXAMT, { 1373, R1 }, MINI, "AMOUNT", MR);
+    knob(P_FXMOT, { 1458, R1 }, MINI, "MOTION", MR);
+    knob(P_RVMIX, { 1543, R1 }, MINI, "REVERB", MR);
+    knob(P_RVFILT, { 1288, R2 }, MINI, "FILTER", MR);
+    knob(P_RVMOD, { 1373, R2 }, MINI, "MOD", MR);
+    knob(P_RVDRV, { 1458, R2 }, MINI, "DRIVE", MR);
+    knob(P_RVDUCK, { 1543, R2 }, MINI, "DUCK", MR);
+}
+
+/* ------------------------------------------------------------------- the sequencer's panel --- */
+void Panel::editSel(std::function<void(ba_step &)> f)
+{
+    if (selected < 0 || selected >= BA_STEPS) return;
+    f(proc.patch().seq[selected]);
+}
+
+void Panel::setMode(Mode m)
+{
+    mode = m;
+    switch (m) {
+    case NORMAL: message("STEPS: CLICK ON/OFF/CHOOSE", "---"); break;
+    case ACC: message("ACCENT: CLICK THE STEPS", "ACC"); break;
+    case SLIDE: message("SLIDE: CLICK THE STEPS", "SLD"); break;
+    case MOD: message("MOD: CHOOSE, TURN NOTE", "MOD"); break;
+    case PENV: message("PITCH ENV: NOTE=DEPTH GATE=DEC", "PE"); break;
+    case LAST: message("LAST STEP: CLICK ONE", "LST"); break;
+    case PLAYMODE: message("PLAY MODE: TURN NOTE", "PLM"); break;
+    case TRANSP: message("TRANSPOSE: TURN NOTE", "TRN"); break;
+    case SCALE: message("SCALE: NOTE=SCALE GATE=ROOT", "SCL"); break;
+    case ARP: message("ARP: NOTE=DIR GATE=OCT", "ARP"); break;
+    case LFO: message("LFO: NOTE=SHAPE GATE=SYNC", "LFO"); break;
+    case RND: message("RND: STEP=DICE NOTE=WHAT", "RND"); break;
+    default: break;
+    }
+}
+
+void Panel::pressShift()
+{
+    if (mode != NORMAL && !shift) { setMode(NORMAL); return; }
+    shift = !shift;
+    if (shift) message("SHIFT: PICK A FUNCTION", "SFT");
+}
+
+void Panel::pressStep(int i, bool right)
+{
+    auto &pt = proc.patch();
+    const int idx = page * 16 + i;
+    if (shift) {
+        shift = false;
+        const Mode m = (Mode)(i + 1);
+        switch (m) {
+        case ARP: {
+            bool on = !proc.arpOn.load();
+            proc.setArp(on);
+            setMode(ARP);
+            message(on ? "ARP ON: HOLD KEYS" : "ARP OFF", on ? "ON" : "OFF");
+            return;
+        }
+        case RND:
+            setMode(RND);
+            return;
+        case CLEAR:
+            for (auto &s : pt.seq) { s.gate = 0; s.fl = 0; s.mod = 64; s.pe = 0x05; s.prob = 0; }
+            selected = -1;
+            message("PATTERN CLEARED", "CLR");
+            return;
+        case COPY:
+            for (int k = 0; k < 16; ++k) clip[(size_t)k] = pt.seq[page * 16 + k];
+            clipFull = true;
+            message("BAR " + juce::String(page + 1) + " COPIED", "CPY");
+            return;
+        case PASTE:
+            if (!clipFull) { message("NOTHING COPIED", "---"); return; }
+            for (int k = 0; k < 16; ++k) pt.seq[page * 16 + k] = clip[(size_t)k];
+            message("PASTED TO BAR " + juce::String(page + 1), "PST");
+            return;
+        case BANK: {
+            mode = NORMAL;
+            auto chooser = std::make_shared<juce::FileChooser>("Load a patch", BaProcessor::patchFolder(), "*.ba55");
+            chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, chooser](const juce::FileChooser &fc) {
+                auto f = fc.getResult();
+                if (f != juce::File()) message(proc.loadPatchFile(f) ? "LOADED " + proc.patchName() : "NOT A BA-55 PATCH");
+            });
+            return;
+        }
+        default: setMode(m); return;
+        }
+    }
+    switch (mode) {
+    case PATTERN:
+        proc.setCurrentProgram(i);
+        selected = -1;
+        message("PATCH " + juce::String(i + 1) + " " + proc.getProgramName(i), juce::String(i + 1));
+        return;
+    case LAST:
+        proc.setValue(P_LAST, (float)idx);
+        message("LAST STEP " + juce::String(idx + 1), juce::String(idx + 1));
+        return;
+    case RND: {
+        proc.randomize((juce::uint32)juce::Time::getMillisecondCounter() * 2654435761u + (juce::uint32)i);
+        message("DICE: " + juce::String(BA_RTGT_NAME[ba_list_index(P_RTGT, ba::toCore(P_RTGT, proc.value(P_RTGT)))]), "RND");
+        return;
+    }
+    case ACC:
+    case SLIDE: {
+        auto &s = pt.seq[idx];
+        const uint8_t f = mode == ACC ? BA_ACC : BA_SLD;
+        s.fl = (uint8_t)(s.fl ^ f);
+        if ((s.fl & f) && s.gate == 0) s.gate = 5;
+        return;
+    }
+    default: break;
+    }
+    /* NORMAL, MOD, PITCH ENV and the rest: a step is switched or chosen */
+    auto &s = pt.seq[idx];
+    if (right || mode == MOD || mode == PENV) {
+        selected = idx;
+    } else if (s.gate == 0) {
+        s.gate = 5;
+        selected = idx;
+        proc.previewNote(s.note);
+    } else if (selected != idx) {
+        selected = idx;
+    } else {
+        s.gate = 0;
+        selected = -1;
+        message("STEP " + juce::String(idx + 1) + " OFF", "OFF");
+        return;
+    }
+    message("STEP " + juce::String(idx + 1) + " " + noteName(s.note) + " GATE " + juce::String(s.gate * 10) + "%", noteName(s.note));
+}
+
+void Panel::turnSelect(int n)
+{
+    auto &pt = proc.patch();
+    auto stepParam = [&](int p) {
+        int cur = juce::roundToInt(proc.value(p));
+        proc.setValue(p, (float)(cur + n));
+        touched(p);
+    };
+    switch (mode) {
+    case PENV:
+        editSel([n](ba_step &s) { int d = juce::jlimit(1, 9, BA_PE_DECAY(s.pe) + n); s.pe = (uint8_t)((s.pe & 0xF0) | d); });
+        if (selected >= 0) message("PITCH ENV DECAY " + juce::String(BA_PE_DECAY(pt.seq[selected].pe)), juce::String(BA_PE_DECAY(pt.seq[selected].pe)));
+        return;
+    case SCALE: stepParam(P_ROOT); return;
+    case ARP: stepParam(P_AOCT); return;
+    case LFO: stepParam(P_LSYNC); return;
+    case RND: stepParam(P_RAMT); return;
+    case PLAYMODE:
+        if (selected >= 0) {
+            editSel([n](ba_step &s) { s.prob = (uint8_t)juce::jlimit(0, BA_NPROB - 1, (int)s.prob + n); });
+            message("STEP " + juce::String(selected + 1) + " CHANCE " + BA_PROB_NAME[pt.seq[selected].prob], juce::String(BA_PROB_NAME[pt.seq[selected].prob]).substring(0, 3));
+            return;
+        }
+        break;
+    default: break;
+    }
+    if (selected >= 0) {
+        editSel([n](ba_step &s) { s.gate = (uint8_t)juce::jlimit(0, 10, (int)s.gate + n); });
+        const int gt = pt.seq[selected].gate;
+        message("STEP " + juce::String(selected + 1) + " GATE " + (gt ? juce::String(gt * 10) + "%" : juce::String("OFF")), gt ? juce::String(gt * 10) : juce::String("OFF"));
+        return;
+    }
+    stepParam(P_SHUFFLE);
+}
+
+void Panel::turnBack(int n)
+{
+    auto &pt = proc.patch();
+    auto stepParam = [&](int p) {
+        int cur = juce::roundToInt(proc.value(p));
+        proc.setValue(p, (float)(cur + n));
+        touched(p);
+    };
+    switch (mode) {
+    case MOD:
+        editSel([n](ba_step &s) { s.mod = (uint8_t)juce::jlimit(0, 127, (int)s.mod + n * 4); });
+        if (selected >= 0) message("STEP " + juce::String(selected + 1) + " MOD " + juce::String((int)pt.seq[selected].mod - 64), juce::String((int)pt.seq[selected].mod - 64));
+        return;
+    case PENV:
+        editSel([n](ba_step &s) { int d = juce::jlimit(0, 9, BA_PE_DEPTH(s.pe) + n); s.pe = (uint8_t)((d << 4) | (s.pe & 15)); });
+        if (selected >= 0) message("PITCH ENV DEPTH " + juce::String(BA_PE_DEPTH(pt.seq[selected].pe)), juce::String(BA_PE_DEPTH(pt.seq[selected].pe)));
+        return;
+    case LAST: stepParam(P_LAST); return;
+    case PLAYMODE: stepParam(P_PMODE); return;
+    case TRANSP:
+        for (auto &s : pt.seq) s.note = (uint8_t)juce::jlimit(12, 108, s.note + n);
+        message(juce::String("PATTERN ") + (n > 0 ? "UP" : "DOWN"), n > 0 ? "UP" : "DN");
+        return;
+    case SCALE: stepParam(P_SCALE); return;
+    case ARP: stepParam(P_ADIR); return;
+    case LFO: stepParam(P_LSHAPE); return;
+    case RND: stepParam(P_RTGT); return;
+    default: break;
+    }
+    if (selected >= 0) {
+        editSel([n](ba_step &s) { s.note = (uint8_t)juce::jlimit(12, 108, (int)s.note + n); if (s.gate == 0) s.gate = 5; });
+        const int note = pt.seq[selected].note;
+        proc.previewNote(note);
+        message("STEP " + juce::String(selected + 1) + " " + noteName(note), noteName(note));
+        return;
+    }
+    stepParam(ba::X_BPM);
+}
+
+/* REC: a key played lands on the step chosen, and the next one is chosen */
+void Panel::midiRecord()
+{
+    const auto cnt = proc.midiNoteCount.load();
+    if (cnt == midiSeen) return;
+    midiSeen = cnt;
+    if (!rec) return;
+    if (selected < 0) selected = juce::jmax(0, proc.stepNow.load());
+    const int note = proc.lastMidiNote.load();
+    auto &s = proc.patch().seq[selected];
+    s.note = (uint8_t)juce::jlimit(12, 108, note);
+    if (s.gate == 0) s.gate = 5;
+    message("REC STEP " + juce::String(selected + 1) + " " + noteName(note), noteName(note));
+    const int len = ba_list_index(P_LAST, ba::toCore(P_LAST, proc.value(P_LAST))) + 1;
+    selected = (selected + 1) % juce::jmax(1, len);
+    page = selected / 16;
+}
+
+float Panel::stepLed(int i) const
+{
+    const auto &pt = const_cast<BaProcessor &>(proc).patch();
+    const int idx = page * 16 + i;
+    const bool bl = (blink / 5) % 2 == 0;
+    if (shift) return 0.25f;                                /* (any of them: pick a function) */
+    if (mode == PATTERN) return proc.getCurrentProgram() == i ? 1.0f : 0.0f;
+    const int len = ba_list_index(P_LAST, ba::toCore(P_LAST, proc.value(P_LAST))) + 1;
+    if (mode == LAST) return idx == len - 1 ? (bl ? 1.0f : 0.3f) : idx < len ? 0.25f : 0.0f;
+    const auto &s = pt.seq[idx];
+    float v = s.gate ? 0.45f : 0.0f;                         /* (active steps half lit, as on the hardware) */
+    if (mode == ACC) v = (s.fl & BA_ACC) ? 1.0f : s.gate ? 0.12f : 0.0f;
+    else if (mode == SLIDE) v = (s.fl & BA_SLD) ? 1.0f : s.gate ? 0.12f : 0.0f;
+    else if (mode == MOD) v = s.gate ? 0.15f + 0.85f * std::abs((float)s.mod - 64.0f) / 63.0f : 0.0f;
+    else if (mode == PENV) v = BA_PE_DEPTH(s.pe) ? 0.3f + 0.07f * (float)BA_PE_DEPTH(s.pe) : s.gate ? 0.1f : 0.0f;
+    if (idx >= len) v *= 0.3f;
+    if (idx == selected) v = bl ? 1.0f : 0.2f;
+    if (proc.running.load() && proc.stepNow.load() == idx) v = s.gate ? 1.0f : 0.7f;
+    return v;
+}
+
+juce::String Panel::segText()
+{
+    const auto now = juce::Time::getMillisecondCounter();
+    if (msgSeg.isNotEmpty() && now - msgAt < 1400) return msgSeg;
+    if (lastTouched >= 0 && now - touchedAt < 1400) {
+        float v = proc.value(lastTouched);
+        if (ba::isList(lastTouched) || lastTouched == ba::G_STYLE) return ba::valueText(lastTouched, v).removeCharacters(" &").substring(0, 3);
+        if (lastTouched == ba::X_BPM) return juce::String(juce::roundToInt(v));
+        return juce::String(juce::roundToInt(v / juce::jmax(1.0f, ba::maxOf(lastTouched)) * 99.0f));
+    }
+    if (mode != NORMAL) return STEP_SEG[(int)mode - 1];
+    if (proc.running.load()) return juce::String(proc.stepNow.load() + 1);
+    return juce::String(juce::roundToInt(proc.bpmNow.load()));
+}
+
+void Panel::updateDisplays()
+{
+    const auto now = juce::Time::getMillisecondCounter();
+    auto st = segText().toUpperCase();
+    if (st.length() < 3) st = st.paddedLeft(' ', 3);
+    if (st != seg.text) { seg.text = st; seg.repaint(); }
+    juce::String l1 = juce::String(proc.getCurrentProgram() + 1).paddedLeft('0', 2) + " " + proc.patchName();
+    juce::String sync = proc.hostPlaying.load() ? "DAW" : juce::String(juce::roundToInt(proc.bpmNow.load()));
+    l1 = l1.substring(0, 16).paddedRight(' ', 20 - sync.length()) + sync;
+    juce::String l2;
+    if (msgDots.isNotEmpty() && now - msgAt < 2200) l2 = msgDots;
+    else if (lastTouched >= 0 && now - touchedAt < 2200) {
+        juce::String n = ba::paramName(lastTouched).toUpperCase(), v = ba::valueText(lastTouched, proc.value(lastTouched));
+        l2 = n.substring(0, 19 - v.length()).paddedRight(' ', 20 - v.length()) + v;
+    } else {
+        l2 = juce::String("BAR ") + juce::String(page + 1) + (rec ? " REC" : "") + (proc.arpOn.load() ? " ARP" : "");
+        if (proc.value(ba::G_ON) > 0.5f) l2 += " GROOVE";
+    }
+    l1 = l1.substring(0, 20); l2 = l2.substring(0, 20);
+    if (l1 != dots.line1 || l2 != dots.line2) { dots.line1 = l1; dots.line2 = l2; dots.repaint(); }
+}
+
+void Panel::timerCallback()
+{
+    if (int p = watch.poll(proc); p >= 0 && p < ba::NPARAM) touched(p);
+    blink++;
+    midiRecord();
+    for (auto *c : controls) if (c->changed()) c->repaint();
+    for (auto *b : pads) {
+        float v = b->lit ? b->lit() : 0.0f;
+        if (std::abs(v - b->shown) > 0.01f) { b->shown = v; b->repaint(); }
+    }
+    for (auto *l : leds) {
+        float v = l->level ? juce::jlimit(0.0f, 1.0f, l->level()) : 0.0f;
+        if (std::abs(v - l->shown) > 0.02f) { l->shown = v; l->repaint(); }
+    }
+    updateDisplays();
+}
+
+/* ------------------------------------------------------------------------- the static picture --- */
+void Panel::paintBackground(juce::Graphics &g)
+{
+    using namespace fb_art;
+    auto &F = Fonts::get();
+    g.fillAll(Colour(0xff08080a));
+    /* the EXTRA strip: its own plate, a shade lighter; prints by the knobs */
+    {
+        std::vector<fb_art::Print> pr = { { { 300, 160 }, 9.0f, 0.5f, 31 }, { { 1050, 120 }, 8.5f, -0.4f, 32 }, { { 1450, 170 }, 9.0f, 1.0f, 33 } };
+        auto plate = powderCoat(W, H - HW_H, ART, STRIP, 0x7711u, 0.0f, EY, pr);
+        g.setOpacity(1.0f); g.drawImage(plate, juce::Rectangle<float>(0, EY, (float)W, (float)(H - HW_H)), juce::RectanglePlacement::stretchToFit);
+        juce::ColourGradient sh(Colour(0xe0000000), 0, EY, Colour(0x00000000), 0, EY + 22.0f, false);
+        g.setGradientFill(sh); g.fillRect(0.0f, EY, (float)W, 22.0f);
+    }
+    /* the case: the face, matte anodised; finger prints where hands go (the steps, the encoders, CUTOFF) */
+    {
+        auto loc = [](float x, float y) { return P2(PX(x) - FACE_X, PY(y) - FACE_Y); };
+        std::vector<fb_art::Print> pr = { { loc(1250, 980), 10.0f, 0.6f, 11 }, { loc(700, 1215), 9.0f, -0.3f, 12 }, { loc(1900, 1215), 9.5f, 0.2f, 13 },
+                                          { loc(2140, 620), 10.0f, 1.1f, 14 }, { loc(300, 1100), 9.0f, -0.8f, 15 } };
+        auto fc = powderCoat((int)FACE_W, (int)FACE_H, ART, FACE, 0x7A2Bu, FACE_X, FACE_Y, pr);
+        juce::Path body;
+        body.addRoundedRectangle(FACE_X, FACE_Y, FACE_W, FACE_H, 14.0f);
+        g.saveState();
+        g.reduceClipRegion(body);
+        g.setOpacity(1.0f); g.drawImage(fc, juce::Rectangle<float>(FACE_X, FACE_Y, FACE_W, FACE_H), juce::RectanglePlacement::stretchToFit);
+        /* the bent edges of the case: the top one catches the lamp, the bottom one falls away */
+        juce::ColourGradient te(Colour(0x40ffffff), 0, FACE_Y, Colour(0x00ffffff), 0, FACE_Y + 10.0f, false);
+        g.setGradientFill(te); g.fillRect(FACE_X, FACE_Y, FACE_W, 10.0f);
+        juce::ColourGradient be(Colour(0x00000000), 0, FACE_Y + FACE_H - 14.0f, Colour(0xa0000000), 0, FACE_Y + FACE_H, false);
+        g.setGradientFill(be); g.fillRect(FACE_X, FACE_Y + FACE_H - 14.0f, FACE_W, 14.0f);
+        scratches(g, { FACE_X, FACE_Y, FACE_W, FACE_H }, 0x5C5Cu, Colour(0x28ffffff), Colour(0x30000000));
+        g.restoreState();
+        g.setColour(Colour(0x30ffffff)); g.drawRoundedRectangle(FACE_X + 0.5f, FACE_Y + 0.5f, FACE_W - 1.0f, FACE_H - 1.0f, 14.0f, 1.0f);
+        /* the case's front below the face, in shadow */
+        juce::ColourGradient fr(Colour(0xff1b1d21), 0, FACE_Y + FACE_H, Colour(0xff060607), 0, EY, false);
+        g.setGradientFill(fr); g.fillRect(FACE_X + 6.0f, FACE_Y + FACE_H, FACE_W - 12.0f, EY - FACE_Y - FACE_H);
+    }
+    juce::Random rnd(0x51A7);
+    auto ink = [&](float a) { return INK.withAlpha(juce::jlimit(0.0f, 1.0f, a)); };
+    /* the rear sockets' arrows */
+    {
+        const float rearX[12] = { 222, 418, 615, 742, 940, 1225, 1422, 1552, 1680, 1808, 1937, 2243 };
+        const int dir[12] = { 0, 0, 1, -1, 1, -1, -1, -1, 1, 1, 1, -1 };   /* 1 in (pointing down), -1 out */
+        for (int i = 0; i < 12; i++) {
+            P2 c = PP(rearX[i], 160);
+            g.setColour(ink(0.9f));
+            if (dir[i] == 0) {
+                if (i == 1) { g.fillEllipse(c.x - 12.0f, c.y - 2.5f, 5.0f, 5.0f); g.fillRect(c.x + 9.0f, c.y - 4.0f, 1.8f, 8.0f); }
+                else { g.drawEllipse(c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f, 1.4f); g.fillEllipse(c.x - 1.5f, c.y - 1.5f, 3.0f, 3.0f); }
+                continue;
+            }
+            juce::Path t;
+            float s = 4.5f * (float)dir[i];
+            t.addTriangle(c.x - 4.5f, c.y - s * 0.6f, c.x + 4.5f, c.y - s * 0.6f, c.x, c.y + s * 0.6f);
+            g.fillPath(t);
+        }
+    }
+    /* the name */
+    {
+        auto f = F.print(56.0f).withExtraKerningFactor(0.5f);
+        juce::GlyphArrangement ga;
+        ga.addLineOfText(f, "BA-55", 0.0f, 0.0f);
+        juce::Path tp;
+        ga.createPath(tp);
+        auto tb = tp.getBounds();
+        auto tr = juce::AffineTransform::translation(-tb.getCentreX(), -tb.getCentreY()).translated(PX(1253), PY(308));
+        g.setColour(ink(0.96f));
+        g.fillPath(tp, tr);
+        g.strokePath(tp, juce::PathStrokeType(2.2f), tr);
+    }
+    /* the scales: a fine comb all round, longer ticks every 29 degrees */
+    for (auto &s : scales) {
+        const int fine = s.mini ? 0 : 84, major = 11;
+        g.setColour(ink(0.6f));
+        for (int i = 0; i <= fine; i++) {
+            float a = -SWEEP + 2.0f * SWEEP * (float)i / (float)fine;
+            float r0 = s.r - 6.0f, r1 = s.r;
+            g.drawLine(s.c.x + std::sin(a) * r0, s.c.y - std::cos(a) * r0, s.c.x + std::sin(a) * r1, s.c.y - std::cos(a) * r1, 0.8f);
+        }
+        g.setColour(ink(0.95f));
+        for (int i = 0; i < major; i++) {
+            float a = -SWEEP + 2.0f * SWEEP * (float)i / (float)(major - 1);
+            float r0 = s.r - (s.mini ? 4.0f : 6.0f), r1 = s.r + (s.mini ? 3.0f : 9.0f);
+            g.drawLine(s.c.x + std::sin(a) * r0, s.c.y - std::cos(a) * r0, s.c.x + std::sin(a) * r1, s.c.y - std::cos(a) * r1, s.mini ? 1.1f : 1.5f);
+        }
+    }
+    /* the WAVE toggle's three shapes */
+    {
+        g.setColour(ink(0.92f));
+        const float x = PX(1117), w = 15.0f, h = 9.0f;
+        auto shape = [&](float y, int k) {
+            juce::Path p;
+            if (k == 0) { p.startNewSubPath(x - w, y + h * 0.5f); p.lineTo(x - w, y - h * 0.5f); p.lineTo(x, y - h * 0.5f); p.lineTo(x, y + h * 0.5f); p.lineTo(x + w, y + h * 0.5f); p.lineTo(x + w, y - h * 0.5f); }
+            else if (k == 1) { p.startNewSubPath(x - w, y + h * 0.5f); p.lineTo(x - w, y - h * 0.5f); p.lineTo(x, y + h * 0.5f); p.lineTo(x, y - h * 0.5f); p.lineTo(x + w, y + h * 0.5f); }
+            else { p.startNewSubPath(x - w, y + h * 0.5f); p.lineTo(x - w * 0.5f, y - h * 0.5f); p.lineTo(x, y + h * 0.5f); p.lineTo(x + w * 0.5f, y - h * 0.5f); p.lineTo(x + w, y + h * 0.5f); }
+            g.strokePath(p, juce::PathStrokeType(1.6f, juce::PathStrokeType::mitered));
+        };
+        shape(PY(467), 0); shape(PY(522), 1); shape(PY(577), 2);
+    }
+    /* the step buttons' frames: an outline; every fourth a light square (the beats) */
+    for (int i = 0; i < 16; i++) {
+        auto r = juce::Rectangle<float>(0, 0, 82, 78).withCentre({ stepX(i), STEP_Y });
+        if (i % 4 == 0) {
+            juce::ColourGradient lf(Colour(0xffdcdad6), r.getX(), r.getY(), Colour(0xffb9b6b1), r.getRight(), r.getBottom(), false);
+            g.setGradientFill(lf); g.fillRoundedRectangle(r, 4.0f);
+            g.setColour(Colour(0x30000000)); g.drawRoundedRectangle(r.reduced(0.5f), 4.0f, 1.0f);
+        } else {
+            g.setColour(ink(0.78f)); g.drawRoundedRectangle(r, 4.0f, 1.5f);
+        }
+    }
+    /* SHIFT's box, the transport's signs, BAR's arrows */
+    {
+        g.setColour(ink(0.9f));
+        auto sb = juce::Rectangle<float>(0, 0, 72, 21).withCentre(PP(226, 1089));
+        g.drawRect(sb, 1.4f);
+        const P2 pl = PP(362, 1089), st = PP(498, 1089), rc = PP(636, 1089);
+        juce::Path tri; tri.addTriangle(pl.x - 6, pl.y - 8, pl.x - 6, pl.y + 8, pl.x + 9, pl.y);
+        g.strokePath(tri, juce::PathStrokeType(1.6f));
+        g.drawRect(juce::Rectangle<float>(0, 0, 15, 15).withCentre(st), 1.6f);
+        g.drawEllipse(juce::Rectangle<float>(0, 0, 16, 16).withCentre(rc), 1.6f);
+        for (int k = 0; k < 2; k++) {
+            P2 c = PP(k ? 2004.0f : 1870.0f, 1089);
+            juce::Path a;
+            float s = k ? 1.0f : -1.0f;
+            a.addTriangle(c.x - 4.0f * s, c.y - 5.0f, c.x - 4.0f * s, c.y + 5.0f, c.x + 5.0f * s, c.y);
+            g.fillPath(a);
+        }
+    }
+    /* the EXTRA strip's heads: the name in a gap of a fine line */
+    for (auto &b : boxes) {
+        auto hf = F.print(14.0f);
+        float tw = juce::GlyphArrangement::getStringWidth(hf, b.name);
+        float cx = b.tab.getCentreX(), hy = b.tab.getCentreY();
+        g.setColour(ink(0.5f));
+        g.drawLine(b.area.getX() + 4, hy, cx - tw * 0.5f - 12, hy, 1.0f);
+        g.drawLine(cx + tw * 0.5f + 12, hy, b.area.getRight() - 4, hy, 1.0f);
+        g.setColour(ink(0.95f)); g.setFont(hf);
+        g.drawText(b.name, juce::Rectangle<float>(cx - tw * 0.5f - 6, hy - 10, tw + 12, 20), juce::Justification::centred);
+    }
+    /* all the print, each a hair different in how much ink it got */
+    for (auto &p : prints) {
+        g.setColour(ink(0.88f + 0.12f * rnd.nextFloat()));
+        if (p.strip) {
+            g.setFont(F.small(p.h + 1.0f));
+            g.drawFittedText(p.text, p.r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
+            continue;
+        }
+        /* (Michroma has one weight: the ink spreads a hair, as screen print does) */
+        auto f = F.print(p.h * 1.08f);
+        juce::GlyphArrangement ga;
+        float tw = juce::GlyphArrangement::getStringWidth(f, p.text), sx = juce::jmin(1.0f, (p.r.getWidth() + 30.0f) / juce::jmax(1.0f, tw));
+        ga.addLineOfText(f, p.text, 0.0f, 0.0f);
+        juce::Path tp;
+        ga.createPath(tp);
+        auto tb = tp.getBounds();
+        auto tr = juce::AffineTransform::translation(-tb.getCentreX(), -tb.getCentreY()).scaled(sx, 1.0f).translated(p.r.getCentreX(), p.r.getCentreY());
+        g.fillPath(tp, tr);
+        g.strokePath(tp, juce::PathStrokeType(0.55f), tr);
+    }
+    /* the model, bottom left; the maker, bottom right (the real tag) */
+    g.setFont(F.print(22.0f).withExtraKerningFactor(0.3f));
+    g.setColour(ink(0.94f));
+    g.drawText("BASS MACHINE", juce::Rectangle<float>(PX(180), PY(1300), 300.0f, 34.0f), juce::Justification::centredLeft);
+    if (tag.isValid()) {
+        auto r = juce::Rectangle<float>(PX(1960), PY(1300), 270.0f, 32.0f);
+        g.setOpacity(0.92f);
+        g.drawImage(tag, r, juce::RectanglePlacement::xRight | juce::RectanglePlacement::yMid);
+        g.setOpacity(1.0f);
+    }
+    /* screws: the case's front corners, the strip's */
+    screw(g, { FACE_X + 70.0f, EY - 8.0f }, 4.5f, 51, true);
+    screw(g, { FACE_X + FACE_W - 70.0f, EY - 8.0f }, 4.5f, 52, true);
+    for (float x : { 12.0f, (float)W - 12.0f })
+        for (float y : { EY + 16.0f, (float)H - 14.0f }) screw(g, { x, y }, 5.0f, (juce::uint32)(x + y), true);
+}
+
+/* the picture is the same for every window: made once, kept while an editor is open */
+static juce::Image *backgroundCache = nullptr;
+void Panel::paint(juce::Graphics &g)
+{
+    if (backgroundCache == nullptr) {
+        backgroundCache = new juce::Image(juce::Image::RGB, (int)(W * ART), (int)(H * ART), true);
+        juce::Graphics bg(*backgroundCache);
+        bg.addTransform(juce::AffineTransform::scale(ART));
+        paintBackground(bg);
+    }
+    g.setOpacity(1.0f);
+    g.drawImage(*backgroundCache, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
+}
+static void releaseBackground() { delete backgroundCache; backgroundCache = nullptr; }
+
+std::vector<szoom::Section> Panel::zoomSections() const
+{
+    std::vector<szoom::Section> v;
+    for (auto &b : boxes) v.push_back({ b.area, b.tab });
+    return v;
+}
+
+/* --------------------------------------------------------------------------------------- editor --- */
+BaEditor::BaEditor(BaProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
+{
+    const double W = ba_ui::Panel::W, H = ba_ui::Panel::H;
+    auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
+    if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+        area = d->userArea;
+    const double fit = juce::jlimit(0.3, 1.5, juce::jmin((area.getWidth() - 40) / W, (area.getHeight() - 90) / H));
+    /* the first time: at most 100 % and 70 % of the screen (a host's own frame goes round it: FL Studio) */
+    const double first = juce::jmin(1.0, 0.7 * area.getWidth() / W, 0.7 * area.getHeight() / H);
+    const double kept = (double)proc.uiScale.load();
+    double s = kept > 0.1 ? kept : winsize::last(first);
+    s = juce::jlimit(0.3, fit, s);
+    addAndMakeVisible(panel);
+    zoom.setSections(panel.zoomSections());
+    setResizable(true, true);
+    getConstrainer()->setFixedAspectRatio(W / H);
+    setResizeLimits((int)(W * 0.3), (int)(H * 0.3), (int)(W * fit), (int)(H * fit));
+    ready = true;
+    setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    addAndMakeVisible(help);
+    help.withZoom(true);
+    help.place(0.975f, 0.035f, 0.02f);
+    swtd::fitToScreen(*this);
+    tips.setFinder([this](juce::Component &c, juce::Point<int>) -> swtd::Found {
+        swtd::Found f;
+        if (auto *k = dynamic_cast<ba_ui::Control *>(&c)) f.param = proc.param(k->index());
+        else if (c.getName().isNotEmpty()) f.label = c.getName();
+        return f;
+    });
+}
+
+BaEditor::~BaEditor() { winsize::remember((double)proc.uiScale.load()); }
+
+void BaEditor::resized()
+{
+    help.place(0.975f, 0.035f, 0.02f);
+    zoom.resized();
+    if (ready) proc.uiScale.store((float)getWidth() / (float)ba_ui::Panel::W);
+}
+
+juce::AudioProcessorEditor *BaProcessor::createEditor() { return new BaEditor(*this); }
