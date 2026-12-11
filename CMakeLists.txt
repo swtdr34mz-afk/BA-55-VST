@@ -74,13 +74,16 @@ set(LXR_INCLUDES lxr/host lxr/inc lxr/inc/Soundengine lxr/inc/Soundengine/DSPAud
     lxr/inc/Soundengine/MIDI lxr/inc/Soundengine/Sequencer)
 set(LXR_HAL ${CMAKE_CURRENT_SOURCE_DIR}/lxr/host/stm32f7xx_hal.h)   # (first in every LXR file: the stand-ins)
 if(MSVC)
-    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "/w;/FI${LXR_HAL}")
+    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "/w;/FI${LXR_HAL};/D__fp16=float")
+elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    # (GCC on x86 has no __fp16; Clang has it, and the Mac's arm_neon.h needs it to stay itself)
+    set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fno-strict-aliasing;-include;${LXR_HAL};-D__fp16=float")
 else()
     set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fno-strict-aliasing;-include;${LXR_HAL}")
 endif()
 set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Toggle.cpp src/LxrGroove.cpp
     dsp/ba55_core.c ${LXR_SOURCES})
-set(BA_DEFS LXR_HOST=1 __fp16=float BA_EXTERNAL_DRUMS=1 _USE_MATH_DEFINES=1)
+set(BA_DEFS LXR_HOST=1 BA_EXTERNAL_DRUMS=1 _USE_MATH_DEFINES=1)
 
 target_sources(BA55 PRIVATE ${BA_SOURCES})
 target_include_directories(BA55 PRIVATE dsp src ${LXR_INCLUDES})
