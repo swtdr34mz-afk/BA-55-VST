@@ -217,10 +217,21 @@ static void voice_render(ba_engine *e, float *out, int n)
         drate = 0.3f * ba_exp2(det * 7.0f);
         ddep = (0.0015f + det * 0.002f) * srs;
         dbase = 0.005f * srs;
+#ifdef BA_EXTERNAL_DRUMS
+        /* (Plugin: der SUB drückt den Grundton weniger weg - mehr Fundament) */
+        mixg = 0.52f / (1.0f + 0.38f * e->u_sub + 0.35f * e->u_noise + 0.5f * dmix);
+#else
         mixg = 0.52f / (1.0f + 0.55f * e->u_sub + 0.35f * e->u_noise + 0.5f * dmix);
+#endif
         /* das Filter: Cutoff, Hüllkurve, ACCENT, MOD-Spur, LFO */
+#ifdef BA_EXTERNAL_DRUMS
+        /* (Plugin: ACCENT beißt mehr - das Acid-Quietschen) */
+        cut = e->u_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.45f;
+        res = ba_clamp(e->u_res + e->acc * 0.07f, 0.0f, 1.0f);
+#else
         cut = e->u_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.35f;
         res = ba_clamp(e->u_res + e->acc * 0.04f, 0.0f, 1.0f);
+#endif
         r = 1.0f - 0.99f * res * (2.0f - res);
         amp_base = 1.0f + e->acc * 0.4f;     /* ACCENT: der VCA öffnet etwas weiter */
         drv_g = 1.0f + drv * drv * 14.0f;
@@ -241,7 +252,11 @@ static void voice_render(ba_engine *e, float *out, int n)
                     e->venv = 0.0f;
             }
             if (!(j & 1)) {
+#ifdef BA_EXTERNAL_DRUMS
+                float fc = 20.0f * ba_exp2(cut + e->fenv * (e->u_fdep + e->acc * 1.5f));
+#else
                 float fc = 20.0f * ba_exp2(cut + e->fenv * (e->u_fdep + e->acc * 1.2f));
+#endif
                 fc = ba_clamp(fc, 15.0f, fmax);
                 g = svf_g(fc * inv);
                 comp = 1.0f + (1.0f - r) * (e->bp ? 0.6f : 0.3f);
@@ -279,6 +294,23 @@ static void voice_render(ba_engine *e, float *out, int n)
             }
             amp = e->venv * amp_base;
             y *= amp;
+#ifdef BA_EXTERNAL_DRUMS
+            if (e->weight > 0.001f || e->excite > 0.001f) {
+                /* WEIGHT: eine Kuhschwanz-Anhebung unter ~90 Hz (bis ~+8 dB), etwas leiser gegengeregelt */
+                float k = e->weight * 1.6f, lo, h;
+                e->wt_lp += (y - e->wt_lp) * e->wt_g;
+                y = (y + e->wt_lp * k) / (1.0f + 0.2f * k);
+                /* EXCITE: die Tiefen (unter ~120 Hz) sättigen, nur die neuen Obertöne (~180-900 Hz) dazu */
+                e->ex_lo1 += (y - e->ex_lo1) * e->ex_g1;
+                e->ex_lo2 += (e->ex_lo1 - e->ex_lo2) * e->ex_g1;
+                lo = e->ex_lo2 * 3.0f;
+                h = ba_soft(lo) + 0.35f * ba_abs(lo);
+                e->ex_hp = e->ex_hpc * (e->ex_hp + h - e->ex_hpx);
+                e->ex_hpx = h;
+                e->ex_lp += (e->ex_hp - e->ex_lp) * e->ex_g2;
+                y += e->ex_lp * e->excite * 0.55f;
+            }
+#endif
             {   /* DC-Blocker */
                 float d = y - e->dc_x + 0.995f * e->dc_y;
                 e->dc_x = y;

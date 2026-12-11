@@ -211,7 +211,7 @@ static void groove_render_ext(ba_engine *e, float *l, float *r, int n)
     float sr = e->sr;
     float pump = (float)g->pump / 127.0f, depth = 0.95f * pump * (1.3f - 0.3f * pump);
     float rel = (0.04f + 0.56f * (float)g->rel / 127.0f) * sr, atk = 0.004f * sr;
-    float drums = (float)g->drums / 127.0f, dl = drums * drums * 1.1f;
+    float drums = (float)g->drums / 127.0f, dl = drums * drums * 0.8f;   /* (Platz für den Bass vor dem Limiter) */
     float dL[256], dR[256];
     int kickAt[16], nk = 0, q, i, kq = 0;
     for (q = 0; q < e->gqn; q++)

@@ -10,7 +10,7 @@ namespace ba {
 
 enum {
     G_ON = BA_NP, G_STYLE, G_KICK, G_DRUMS, G_PUMP, G_REL, G_HATS, G_TUNE, G_VAR,
-    X_BPM, X_VOLUME,
+    X_BPM, X_VOLUME, X_WEIGHT, X_EXCITE,
     NPARAM
 };
 

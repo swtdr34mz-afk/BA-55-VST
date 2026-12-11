@@ -184,6 +184,16 @@ void BaProcessor::applyParams()
     groove.tune = (uint8_t)juce::roundToInt(value(ba::G_TUNE));
     groove.var = (uint8_t)juce::roundToInt(value(ba::G_VAR));
     vol = value(ba::X_VOLUME) / 100.0f;
+    {
+        ba_engine *e = eng.get();
+        const float sr = e->sr > 0.0f ? e->sr : 44100.0f, tp = 6.2831853f;
+        e->weight = value(ba::X_WEIGHT) / 127.0f;
+        e->excite = value(ba::X_EXCITE) / 127.0f;
+        e->wt_g = 1.0f - std::exp(-tp * 90.0f / sr);
+        e->ex_g1 = 1.0f - std::exp(-tp * 120.0f / sr);
+        e->ex_g2 = 1.0f - std::exp(-tp * 900.0f / sr);
+        e->ex_hpc = std::exp(-tp * 180.0f / sr);
+    }
 }
 
 void BaProcessor::renderTo(int64_t upto)

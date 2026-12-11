@@ -35,3 +35,8 @@ Show Tom the panel; then the manual, homepage card and release.
   ~UiResources). Knobs show the nearest made angle meanwhile; the panel repaints the parts twice a second while pictures
   come in. First paint on the message thread: ~60 ms (was ~4.5 s).
 - Idle: processor rests after 1 s of silence with nothing playing; LXR skips its render after 0.5 s of silence.
+
+## Bass (11.12.2026, plugin only; the FM-1 mod stays as it is)
+- WEIGHT (low shelf ~90 Hz, default 48) and EXCITE (overtones of the lows, 180–900 Hz, default 0) in LFO + OUT;
+  in dsp/ba55_voice.c under BA_EXTERNAL_DRUMS, coefficients set in applyParams.
+- SUB less normalised away, ACCENT stronger (cutoff/res/env), GROOVE drums 0.8 instead of 1.1 into the mix.

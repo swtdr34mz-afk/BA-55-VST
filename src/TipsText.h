@@ -39,6 +39,8 @@ static const swtd::TipText kTips[] = {
     { "GROOVE STYLE", u8"House, techno, acid, DnB ... the drums' pattern." },
     { "GROOVE PUMP", u8"How deep the bass ducks under the kick." },
     { "FX", u8"One of 12 effects: a resonant filterbank, movement, space." },
+    { "WEIGHT", u8"More low end under the bass: a shelf below ~90 Hz." },
+    { "EXCITE", u8"Overtones from the lows, so the bass reads on small speakers too." },
     { "REVERB DUCK", u8"The reverb ducks under each kick and blooms in the gaps." },
     { "<", u8"The previous factory patch." },
     { ">", u8"The next factory patch." },

@@ -218,6 +218,9 @@ typedef struct {
     void (*drum_hit)(void *user, int lane, float vel, int extra);   /* lane 0 Kick, 1 Clap/Snare, 2 Hat, 3 offene Hat, 4 Perc */
     void (*drum_render)(void *user, float *l, float *r, int n);
     void *drum_user;
+    /* (nur im Plugin: WEIGHT hebt die Tiefen des Basses an, EXCITE macht aus ihnen Obertöne, die man auch auf kleinen
+       Lautsprechern hört; 0..1) */
+    float weight, excite, wt_lp, ex_lo1, ex_lo2, ex_hp, ex_hpx, ex_lp, wt_g, ex_g1, ex_g2, ex_hpc;
 #endif
     uint32_t kick_count;
     /* FX: die Filterbank */

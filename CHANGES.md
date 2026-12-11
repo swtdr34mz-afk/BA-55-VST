@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- WEIGHT: more low end under the bass; EXCITE: overtones so the bass reads on laptop and phone speakers
+- A fuller bass: SUB keeps more of the fundamental, ACCENT bites harder, the GROOVE's drums leave room for the bass
 - [major] BA-55 as a plugin: the FM-1 mod's bassline with its 64-step sequencer, GROOVE drums, filterbank FX and reverb.
 - A panel after the hardware: seven-lobed knobs, chrome toggles, a 14-segment display, 16 step buttons lit from inside.
 - The sequencer follows the DAW's transport (with shuffle) and runs on its own clock while the DAW is stopped.

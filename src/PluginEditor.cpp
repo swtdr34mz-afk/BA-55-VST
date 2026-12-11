@@ -941,9 +941,9 @@ void Panel::build()
         boxes.push_back({ t, { x0, EY + 12.0f, x1 - x0, (float)H - EY - 24.0f }, { (x0 + x1) * 0.5f - 70.0f, EY + 16.0f, 140.0f, 20.0f } });
     };
     const float R1 = EY + 98.0f, R2 = EY + 210.0f, MINI = 54.0f, MR = 36.0f;
-    head("PATCH", 20, 470);
+    head("PATCH", 20, 430);
     addAndMakeVisible(dots);
-    dots.setBounds(36, (int)EY + 52, 418, 76);
+    dots.setBounds(36, (int)EY + 52, 378, 76);
     dots.onClick = [this] {
         juce::PopupMenu menu;
         int cur = proc.getCurrentProgram();
@@ -960,9 +960,9 @@ void Panel::build()
         p->setName(label);
         return p;
     };
-    eb(80, "<")->onPress = [this](const juce::MouseEvent &) { int n = proc.getNumPrograms(); proc.setCurrentProgram((proc.getCurrentProgram() + n - 1) % n); selected = -1; };
-    eb(168, ">")->onPress = [this](const juce::MouseEvent &) { proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); selected = -1; };
-    eb(256, "SAVE")->onPress = [this](const juce::MouseEvent &) {
+    eb(72, "<")->onPress = [this](const juce::MouseEvent &) { int n = proc.getNumPrograms(); proc.setCurrentProgram((proc.getCurrentProgram() + n - 1) % n); selected = -1; };
+    eb(149, ">")->onPress = [this](const juce::MouseEvent &) { proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); selected = -1; };
+    eb(226, "SAVE")->onPress = [this](const juce::MouseEvent &) {
         auto chooser = std::make_shared<juce::FileChooser>("Save the patch", BaProcessor::patchFolder().getChildFile(proc.patchName() + ".ba55"), "*.ba55");
         chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                              [this, chooser](const juce::FileChooser &fc) {
@@ -972,7 +972,7 @@ void Panel::build()
                                  message(proc.savePatchFile(f.withFileExtension("ba55")) ? "SAVED " + proc.patchName() : "COULD NOT SAVE");
                              });
     };
-    eb(344, "LOAD")->onPress = [this](const juce::MouseEvent &) {
+    eb(303, "LOAD")->onPress = [this](const juce::MouseEvent &) {
         auto chooser = std::make_shared<juce::FileChooser>("Load a patch", BaProcessor::patchFolder(), "*.ba55");
         chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, chooser](const juce::FileChooser &fc) {
             auto f = fc.getResult();
@@ -980,7 +980,7 @@ void Panel::build()
             message(proc.loadPatchFile(f) ? "LOADED " + proc.patchName() : "NOT A BA-55 PATCH");
         });
     };
-    eb(424, "INIT")->onPress = [this](const juce::MouseEvent &) {
+    eb(380, "INIT")->onPress = [this](const juce::MouseEvent &) {
         ba_patch p;
         ba_patch_init(&p);
         proc.loadPatch(p, proc.getCurrentProgram());
@@ -988,17 +988,19 @@ void Panel::build()
         message("INIT: AN EMPTY PATCH", "INI");
     };
 
-    head("LFO + PLAY", 480, 770);
-    knob(P_LSHAPE, { 530, R1 }, MINI, "SHAPE", MR);
-    knob(P_LSYNC, { 625, R1 }, MINI, "SYNC", MR);
-    knob(P_LRESET, { 720, R1 }, MINI, "RESET", MR);
-    knob(P_GLIDE, { 530, R2 }, MINI, "GLIDE", MR);
-    knob(P_SHUFFLE, { 625, R2 }, MINI, "SHUFFLE", MR);
-    knob(ba::X_VOLUME, { 720, R2 }, MINI, "VOLUME", MR);
+    head("LFO + OUT", 440, 800);
+    knob(P_LSHAPE, { 486, R1 }, MINI, "SHAPE", MR);
+    knob(P_LSYNC, { 571, R1 }, MINI, "SYNC", MR);
+    knob(P_LRESET, { 656, R1 }, MINI, "RESET", MR);
+    knob(P_GLIDE, { 741, R1 }, MINI, "GLIDE", MR);
+    knob(P_SHUFFLE, { 486, R2 }, MINI, "SHUFFLE", MR);
+    knob(ba::X_WEIGHT, { 571, R2 }, MINI, "WEIGHT", MR);
+    knob(ba::X_EXCITE, { 656, R2 }, MINI, "EXCITE", MR);
+    knob(ba::X_VOLUME, { 741, R2 }, MINI, "VOLUME", MR);
 
-    head("GROOVE", 780, 1232);
+    head("GROOVE", 810, 1232);
     {
-        auto *on = pad({ 822, R1 }, 34.0f, 14.0f);
+        auto *on = pad({ 850, R1 }, 34.0f, 14.0f);
         on->onPress = [this](const juce::MouseEvent &) {
             bool v = proc.value(ba::G_ON) < 0.5f;
             proc.setValue(ba::G_ON, v ? 1.0f : 0.0f);
@@ -1010,18 +1012,18 @@ void Panel::build()
             return s >= 0 && s % 4 == 0 ? 1.0f : 0.6f;
         };
         on->setName("ON");
-        print("ON", { 822, R1 + MR + 12.0f }, 15.0f, 60.0f);
-        led({ 822, R2 }, LIT, [this] { return proc.duckNow.load(); });
-        print("PUMP", { 822, R2 + 22.0f }, 13.0f, 60.0f);
+        print("ON", { 850, R1 + MR + 12.0f }, 15.0f, 60.0f);
+        led({ 850, R2 }, LIT, [this] { return proc.duckNow.load(); });
+        print("PUMP", { 850, R2 + 22.0f }, 13.0f, 60.0f);
     }
-    knob(ba::G_STYLE, { 900, R1 }, MINI, "STYLE", MR);
-    knob(ba::G_KICK, { 985, R1 }, MINI, "KICK", MR);
-    knob(ba::G_DRUMS, { 1070, R1 }, MINI, "DRUMS", MR);
-    knob(ba::G_HATS, { 1155, R1 }, MINI, "HATS", MR);
-    knob(ba::G_PUMP, { 900, R2 }, MINI, "PUMP", MR);
-    knob(ba::G_REL, { 985, R2 }, MINI, "RELEASE", MR);
-    knob(ba::G_TUNE, { 1070, R2 }, MINI, "TUNE", MR);
-    knob(ba::G_VAR, { 1155, R2 }, MINI, "VAR", MR);
+    knob(ba::G_STYLE, { 925, R1 }, MINI, "STYLE", MR);
+    knob(ba::G_KICK, { 1005, R1 }, MINI, "KICK", MR);
+    knob(ba::G_DRUMS, { 1085, R1 }, MINI, "DRUMS", MR);
+    knob(ba::G_HATS, { 1165, R1 }, MINI, "HATS", MR);
+    knob(ba::G_PUMP, { 925, R2 }, MINI, "PUMP", MR);
+    knob(ba::G_REL, { 1005, R2 }, MINI, "RELEASE", MR);
+    knob(ba::G_TUNE, { 1085, R2 }, MINI, "TUNE", MR);
+    knob(ba::G_VAR, { 1165, R2 }, MINI, "VAR", MR);
 
     head("FX", 1242, 1602);
     knob(P_FX, { 1288, R1 }, MINI, "FX", MR);
