@@ -678,7 +678,7 @@ void Panel::build()
         s->onPress = [this, i](const juce::MouseEvent &e) { pressStep(i, e.mods.isPopupMenu()); };
         s->lit = [this, i] { return stepLed(i); };
         s->setName(STEP_FN[i]);
-        print(STEP_FN[i], { stepX(i), PY(1251) }, 14.0f, 92.0f);
+        print(STEP_FN[i], { stepX(i), PY(1251) }, 13.5f, 90.0f);
     }
 
     /* ================================================================== the EXTRA strip === */
@@ -1219,7 +1219,7 @@ void Panel::paintBackground(juce::Graphics &g)
         /* (Michroma has one weight: the ink spreads a hair, as screen print does) */
         auto f = F.print(p.h * 1.08f);
         juce::GlyphArrangement ga;
-        float tw = juce::GlyphArrangement::getStringWidth(f, p.text), sx = juce::jmin(1.0f, (p.r.getWidth() + 30.0f) / juce::jmax(1.0f, tw));
+        float tw = juce::GlyphArrangement::getStringWidth(f, p.text), sx = juce::jmin(1.0f, p.r.getWidth() / juce::jmax(1.0f, tw));
         ga.addLineOfText(f, p.text, 0.0f, 0.0f);
         juce::Path tp;
         ga.createPath(tp);
