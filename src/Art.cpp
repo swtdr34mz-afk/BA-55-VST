@@ -888,4 +888,81 @@ juce::Image brushedFace(int w, int h, float scale, juce::Colour base, juce::uint
     return img;
 }
 
+
+/* F1VE's powder coat (src/ui/Look.cpp makeCoat), lit from the upper right: a white / black layer over the base */
+static juce::Image makeCoatTile(float sc)
+{
+    const int T = 512;
+    std::vector<float> h((size_t)(T * T), 0.0f);
+    juce::Random rnd(7719);
+    const float spacing = juce::jmax(1.6f, 1.05f * sc);
+    const int n = (int)((float)T / spacing);
+    const float cell = (float)T / (float)n;
+    for (int gy = 0; gy < n; gy++)
+        for (int gx = 0; gx < n; gx++) {
+            float cx = ((float)gx + 0.2f + 0.6f * rnd.nextFloat()) * cell, cy = ((float)gy + 0.2f + 0.6f * rnd.nextFloat()) * cell;
+            float rad = cell * (0.42f + 0.18f * rnd.nextFloat()), amp = 0.7f + 0.5f * rnd.nextFloat();
+            int x0 = (int)std::floor(cx - rad * 1.8f), x1 = (int)std::ceil(cx + rad * 1.8f);
+            int y0 = (int)std::floor(cy - rad * 1.8f), y1 = (int)std::ceil(cy + rad * 1.8f);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++) {
+                    float dx = ((float)x - cx) / rad, dy = ((float)y - cy) / rad, e = dx * dx + dy * dy;
+                    if (e < 3.2f) h[(size_t)(((y % T + T) % T) * T + ((x % T + T) % T))] += amp * std::exp(-e);
+                }
+        }
+    juce::Image im(juce::Image::ARGB, T, T, true);
+    juce::Image::BitmapData bd(im, juce::Image::BitmapData::writeOnly);
+    const float LX = 0.55f, LY = -0.68f, LZ = 0.48f, ln = std::sqrt(LX * LX + LY * LY + LZ * LZ);
+    const float lx = LX / ln, ly = LY / ln, lz = LZ / ln, k = 0.9f;
+    const float soft = juce::jlimit(0.55f, 1.0f, sc * 0.5f);
+    for (int y = 0; y < T; y++)
+        for (int x = 0; x < T; x++) {
+            float dx = h[(size_t)(y * T + (x + 1) % T)] - h[(size_t)(y * T + (x + T - 1) % T)];
+            float dy = h[(size_t)(((y + 1) % T) * T + x)] - h[(size_t)(((y + T - 1) % T) * T + x)];
+            float nx = -dx * k, ny = -dy * k, nl = std::sqrt(nx * nx + ny * ny + 1.0f);
+            float v = (nx * lx + ny * ly + lz) / nl - lz + (rnd.nextFloat() - 0.5f) * 0.05f;
+            juce::Colour c = v > 0.0f ? juce::Colour(0xffe8e6e0).withAlpha(soft * juce::jmin(0.08f, v * 0.22f))
+                                      : juce::Colours::black.withAlpha(soft * juce::jmin(0.42f, -v * 0.75f));
+            bd.setPixelColour(x, y, c);
+        }
+    return im;
+}
+
+juce::Image powderFace(int w, int h, float scale, juce::Colour base, float lampX, float lampY)
+{
+    const int W = juce::jmax(1, (int)std::lround(w * scale)), H = juce::jmax(1, (int)std::lround(h * scale));
+    juce::Image img(juce::Image::RGB, W, H, false);
+    juce::Graphics g(img);
+    g.fillAll(base);
+    /* the coat a little thicker and thinner in soft patches */
+    juce::Random rp(1923);
+    for (int i = 0; i < 14; ++i) {
+        float cx = rp.nextFloat() * (float)W, cy = rp.nextFloat() * (float)H, r = (0.1f + 0.2f * rp.nextFloat()) * (float)juce::jmax(W, H);
+        juce::ColourGradient pg((rp.nextBool() ? juce::Colours::white : juce::Colours::black).withAlpha(0.012f), cx, cy, juce::Colours::transparentBlack, cx + r, cy, true);
+        g.setGradientFill(pg); g.fillEllipse(cx - r, cy - r, r * 2.0f, r * 2.0f);
+    }
+    auto tile = makeCoatTile(scale);
+    g.setFillType(juce::FillType(tile, juce::AffineTransform()));
+    g.fillRect(0, 0, W, H);
+    /* the lamp in the matte coat: a broad soft brightening, the grain showing through it */
+    juce::Image sheen(juce::Image::ARGB, W, H, true);
+    {
+        juce::Image::BitmapData bd(sheen, juce::Image::BitmapData::writeOnly);
+        juce::uint32 seed = 0x9e3779b9u;
+        for (int y = 0; y < H; y++) {
+            float fy = ((float)y / (float)H - lampY) / 0.95f;
+            for (int x = 0; x < W; x++) {
+                float fx = ((float)x / (float)W - lampX) / 0.55f;
+                float lobe = std::exp(-(fx * fx + fy * fy)), core = std::exp(-(fx * fx * 4.0f + fy * fy * 2.5f));
+                seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+                float a = (0.07f * lobe + 0.045f * core) * (0.9f + 0.2f * (float)(seed & 0xffffff) / 16777216.0f);
+                bd.setPixelColour(x, y, juce::Colour(0xfff4f2ee).withAlpha(juce::jlimit(0.0f, 0.6f, a)));
+            }
+        }
+    }
+    g.setOpacity(1.0f);
+    g.drawImageAt(sheen, 0, 0);
+    return img;
+}
+
 } // namespace fb_art

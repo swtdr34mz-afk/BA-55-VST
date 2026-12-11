@@ -1243,7 +1243,7 @@ void Panel::paintBackground(juce::Graphics &g)
     /* the EXTRA strip: its own plate, a shade lighter; prints by the knobs */
     {
         std::vector<fb_art::Print> pr = { { { 300, 160 }, 9.0f, 0.5f, 31 }, { { 1050, 120 }, 8.5f, -0.4f, 32 }, { { 1450, 170 }, 9.0f, 1.0f, 33 } };
-        auto plate = brushedFace(W, H - HW_H, ART, STRIP, 0x7711u, 0.9f, -2.2f);
+        auto plate = powderFace(W, H - HW_H, ART, STRIP, 0.9f, -2.2f);
         juce::ignoreUnused(pr);
         g.setOpacity(1.0f); g.drawImage(plate, juce::Rectangle<float>(0, EY, (float)W, (float)(H - HW_H)), juce::RectanglePlacement::stretchToFit);
         juce::ColourGradient sh(Colour(0xe0000000), 0, EY, Colour(0x00000000), 0, EY + 22.0f, false);
@@ -1254,7 +1254,7 @@ void Panel::paintBackground(juce::Graphics &g)
         auto loc = [](float x, float y) { return P2(PX(x) - FACE_X, PY(y) - FACE_Y); };
         std::vector<fb_art::Print> pr = { { loc(1250, 980), 10.0f, 0.6f, 11 }, { loc(700, 1215), 9.0f, -0.3f, 12 }, { loc(1900, 1215), 9.5f, 0.2f, 13 },
                                           { loc(2140, 620), 10.0f, 1.1f, 14 }, { loc(300, 1100), 9.0f, -0.8f, 15 } };
-        auto fc = brushedFace((int)FACE_W, (int)FACE_H, ART, FACE, 0x7A2Bu, 0.84f, -0.12f);
+        auto fc = powderFace((int)FACE_W, (int)FACE_H, ART, FACE, 0.86f, -0.05f);
         juce::ignoreUnused(pr);
         juce::Path body;
         body.addRoundedRectangle(FACE_X, FACE_Y, FACE_W, FACE_H, 14.0f);

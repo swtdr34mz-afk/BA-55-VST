@@ -43,6 +43,9 @@ void toggleBat(juce::Graphics &g, juce::Point<float> c, juce::Point<float> tilt,
 /* a face of finely brushed metal (horizontal grain, very fine), lit by a desk lamp at (lampX, lampY) in face fractions:
    a broad soft pool and, because brushed metal spreads a highlight across its grain, a long soft streak through it */
 juce::Image brushedFace(int w, int h, float scale, juce::Colour base, juce::uint32 seed, float lampX, float lampY);
+/* a face under a fine powder coat (F1VE's finish: tiny round bumps lit from the lamp's side, the pigment's grain), the
+   lamp at (lampX, lampY) in face fractions only a broad soft brightening in the matte coat */
+juce::Image powderFace(int w, int h, float scale, juce::Colour base, float lampX, float lampY);
 void releaseCaches();
 
 } // namespace fb_art
