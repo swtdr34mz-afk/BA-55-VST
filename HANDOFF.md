@@ -12,8 +12,16 @@
   The EXTRA strip: PATCH (display, < > SAVE LOAD INIT), LFO + PLAY, GROOVE, FX.
 - Tests: tools/ba_ui_test.cpp all green (window, state, every patch, release, host clock, groove, guard, panel).
 
+## Since then (11.12.2026, evening)
+- Look: F1VE's powder coat (lamp upper right), knobs traced after the photos (skirt, lobed cap, studio window in
+  the gloss), glossy silicone buttons, SOLARIUM toggles, one light colour: cyan. Pictures at 2 or 3 px a unit.
+- GROOVE's drums now on the LXR engine of OpenElixir-02 v1.4 (lxr/, GPL-3.0 -> the plugin is GPL-3.0): kick Drum1,
+  clap/snare Snare (clap = repeats + noise), hats HiHat, perc Drum2/Drum3; kit = LXR init kit shaped per style.
+  State swapped per instance (test: two instances = alone). 16 factory patches stay (decided).
+
 ## Open
-- Tom's verdict on the look (colours: black case, red light; knobs; layout of the strip).
+- Tom's verdict on the look after the facelift, and on the LXR groove sound (WAVs sent).
+- Windows (MSVC) build of lxr/ untested (repo private: Linux only); check when it goes public.
 - Manual on the homepage (tools/manuals/content.py, slug ba-55-vst) -> TipsText.h / ManualText.h from it; homepage card.
 - Presets: the 16 factory patches of the mod for now (Init + 3 SIGNATURE concept not decided for this one).
 - When the repo goes public: Windows and Mac builds come on (the workflow builds only Linux while private).
