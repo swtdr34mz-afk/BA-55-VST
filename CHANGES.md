@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.2
 - Windows: a standalone version as its own download (BA-55-…-Windows-Standalone.zip); the main Windows download stays VST3 only
 
 ## 1.0.1
