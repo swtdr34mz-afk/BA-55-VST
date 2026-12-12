@@ -1,0 +1,23 @@
+# (debug: the engine's tests and a rendered pattern on Windows, MSVC)
+name: wintest
+on:
+  push:
+    branches: [wintest]
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build and run
+        shell: bash
+        run: |
+          cmake -B bt -DBA_TOOLS=ON -DBA_FORMATS=VST3
+          cmake --build bt --config Release --target ba_ui_test
+          t=$(find bt -name ba_ui_test.exe | head -1); echo "$t"
+          "$t" || true
+          PROBEWAV=win130.wav "$t" || true
+          ls -la win130.wav || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wintest
+          path: win130.wav

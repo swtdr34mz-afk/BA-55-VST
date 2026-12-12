@@ -178,6 +178,44 @@ int main()
         std::printf("    worst tempo error after a start: %.3f bpm\n", worst);
         check(worst < 0.01, "from the first step after a start: the host's exact tempo");
     }
+    if (std::getenv("PROBEFL")) {
+        for (double FS : { 44100.0, 48000.0 }) for (int bs : { 128, 64, 100 }) {
+            BaProcessor proc;
+            proc.setCurrentProgram(0);
+            proc.prepareToPlay(FS, bs);
+            Head head; head.bpm = 130.0; proc.setPlayHead(&head);
+            run(proc, 50, bs, &head);
+            head.playing = true; head.ppq = 0.0;
+            int changes = 0, last = -2; double t = 0.0;
+            juce::MidiBuffer midi; juce::AudioBuffer<float> buf(2, bs);
+            while (t < 60.0 / 130.0 * 8) {
+                buf.clear(); proc.processBlock(buf, midi);
+                head.ppq += 130.0 / 60.0 * bs / FS; t += bs / FS;
+                int s = proc.stepNow.load();
+                if (s != last) { changes++; last = s; }
+            }
+            std::printf("fs %.0f block %d: %d step changes in 2 bars (32)\n", FS, bs, changes);
+        }
+        return 0;
+    }
+    if (const char *pw = std::getenv("PROBEWAV")) {
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        proc.prepareToPlay(48000.0, 128);
+        Head head; head.bpm = 130.0; proc.setPlayHead(&head);
+        run(proc, 50, 128, &head);
+        head.playing = true;
+        juce::AudioBuffer<float> buf(2, 128), all(2, 48000 * 5); juce::MidiBuffer midi;
+        for (int b = 0; b < 48000 * 5 / 128; ++b) {
+            buf.clear(); proc.processBlock(buf, midi);
+            all.copyFrom(0, b * 128, buf, 0, 0, 128); all.copyFrom(1, b * 128, buf, 1, 0, 128);
+            head.ppq += head.bpm / 60.0 * 128.0 / 48000.0;
+        }
+        juce::WavAudioFormat f; juce::File out(pw); out.deleteFile();
+        std::unique_ptr<juce::AudioFormatWriter> w(f.createWriterFor(new juce::FileOutputStream(out), 48000.0, 2, 24, {}, 0));
+        w->writeFromAudioSampleBuffer(all, 0, all.getNumSamples());
+        return 0;
+    }
     {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */
         BaProcessor proc;
