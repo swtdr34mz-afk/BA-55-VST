@@ -179,6 +179,33 @@ int main()
         check(worst < 0.01, "from the first step after a start: the host's exact tempo");
     }
     {
+        /* the reported case: the DAW loops (back to the start every bar or two) - the GROOVE stuttered at the jump
+           (a double hit) and ran a sixteenth late from then on; every pass must hit like the first */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        for (auto &s : proc.patch().seq) s.gate = 0;
+        proc.setValue(ba::G_ON, 1.0f);
+        proc.prepareToPlay(48000.0, 128);
+        Head head; head.bpm = 130.0; proc.setPlayHead(&head);
+        run(proc, 20, 128, &head);
+        head.playing = true;
+        const int per16 = (int)std::lround(48000.0 * 60.0 / 130.0 / 4.0), bars = 6;
+        std::vector<double> e((size_t)(bars * 16), 0.0);
+        juce::AudioBuffer<float> buf(2, 128); juce::MidiBuffer midi; long n = 0;
+        while (n < (long)bars * 16 * per16) {
+            buf.clear(); proc.processBlock(buf, midi);
+            for (int i = 0; i < 128; ++i, ++n) { long s = n / per16; if (s < bars * 16) e[(size_t)s] += buf.getSample(0, i) * buf.getSample(0, i); }
+            head.ppq += 130.0 / 60.0 * 128.0 / 48000.0;
+            if (head.ppq >= 4.0) head.ppq -= 4.0;               /* a one-bar loop */
+        }
+        double worst = 0.0;
+        for (int b = 1; b < bars; ++b)
+            for (int s = 0; s < 16; ++s)
+                worst = std::max(worst, std::abs(10 * std::log10((e[(size_t)(b * 16 + s)] + 1e-9) / (e[(size_t)s] + 1e-9))));
+        std::printf("    DAW loop: worst step against the first pass %.1f dB\n", worst);
+        check(worst < 3.0, "the DAW loops: the GROOVE stays on the beat, every pass");
+    }
+    {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */
         BaProcessor proc;
         proc.setCurrentProgram(0);

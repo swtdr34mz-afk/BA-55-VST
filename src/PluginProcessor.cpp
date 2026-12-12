@@ -267,7 +267,12 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         if (!wasHostPlaying || jumped) {         /* (started, or the host jumped: the pattern from its start) */
             ba_play(e, 0);
             startAtTick = true;
-            nextTick = (int64_t)std::ceil(ppq * 4.0 - 1e-9) * 6;
+            tickAt.clear();                      /* (ticks still waiting from before the jump: gone, or they ran early) */
+            /* from the sixteenth the host is at: one just passed (a loop's start, seen a block late) starts now;
+               otherwise the next one */
+            const double s16 = std::floor(ppq * 4.0 + 1e-9);
+            const bool justPassed = (ppq * 4.0 - s16) / 4.0 < juce::jmax(dq * N, 0.03 * bpm / 60.0);
+            nextTick = (int64_t)(justPassed ? s16 : std::ceil(ppq * 4.0 - 1e-9)) * 6;
             paused.store(false);
         }
         for (double tb = tickBeat(nextTick, sw); tb < q1; tb = tickBeat(nextTick, sw)) {
