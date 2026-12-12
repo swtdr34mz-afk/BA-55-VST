@@ -19,6 +19,7 @@
 class BaProcessor : public juce::AudioProcessor
 {
 public:
+    float engineBpm() const { return ba_bpm(eng.get()); }   /* (tests: the sequencer's tempo right now) */
     BaProcessor();
     ~BaProcessor() override = default;
 

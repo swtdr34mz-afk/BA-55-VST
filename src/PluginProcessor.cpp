@@ -251,6 +251,7 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             if (auto b = info->getBpm()) bpm = juce::jlimit(20.0, 400.0, *b);
             if (auto q = info->getPpqPosition()) ppq = *q;
         }
+    e->host_bpm = hp ? (float)bpm : 0.0f;    /* the sequencer's tempo: the host's own, from the first step on */
     /* nothing playing, nothing coming and a second of silence behind: the engine rests (no CPU while idle); it picks up
        where it stopped with the next note, the host's start or the sequencer */
     if (!hp && midi.isEmpty() && e->running == 0 && previewNoteOn < 0 && previewReq.load() < 0 && playReq.load() == 0 && arpWanted.load() < 0 && quietSamples > (int64_t)fs) {
