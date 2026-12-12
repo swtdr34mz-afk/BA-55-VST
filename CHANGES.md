@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.3
 - Fixed: when the DAW loops, the GROOVE stuttered at the loop point and then ran a sixteenth late; it now stays on the beat
 - SELECT/GATE and BACK/NOTE turn from end to end like the other knobs and show where the value they set stands
 - BACK/NOTE no longer changes the tempo while the DAW plays (the DAW sets it)
