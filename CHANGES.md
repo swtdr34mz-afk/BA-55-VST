@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.1
 - Fixed: after pressing play, the first bar ran at a wrong tempo (gates and envelopes off) until it settled; the sequencer now takes the host's tempo from the first step
 
 ## 1.0.0
