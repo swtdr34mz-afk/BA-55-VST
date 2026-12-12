@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- Fixed: when the DAW loops, the GROOVE stuttered at the loop point and then ran a sixteenth late; it now stays on the beat
+- SELECT/GATE and BACK/NOTE turn from end to end like the other knobs and show where the value they set stands
+- BACK/NOTE no longer changes the tempo while the DAW plays (the DAW sets it)
 
 ## 1.0.2
 - Windows: a standalone version as its own download (BA-55-…-Windows-Standalone.zip); the main Windows download stays VST3 only

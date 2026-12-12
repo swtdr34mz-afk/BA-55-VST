@@ -443,13 +443,21 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
 }
 
 /* -------------------------------------------------------------------------------------- encoders --- */
-void Encoder::paint(juce::Graphics &g) { paintKnob(g, getLocalBounds().toFloat().getCentre(), d, angle, variant); }
+void Encoder::paint(juce::Graphics &g)
+{
+    const float a = position ? -SWEEP + 2.0f * SWEEP * (shown = juce::jlimit(0.0f, 1.0f, position())) : angle;
+    paintKnob(g, getLocalBounds().toFloat().getCentre(), d, a, variant);
+}
+void Encoder::refresh()
+{
+    if (position && std::abs(juce::jlimit(0.0f, 1.0f, position()) - shown) > 0.002f) repaint();
+}
 void Encoder::turn(int n)
 {
     if (n == 0) return;
-    angle += (float)n * 2.0f * PI / 24.0f;
-    repaint();
+    if (!position) angle += (float)n * 2.0f * PI / 24.0f;
     if (onTurn) onTurn(n);
+    repaint();
 }
 void Encoder::mouseDown(const juce::MouseEvent &e) { lastY = e.getPosition().y; dragged = false; }
 void Encoder::mouseDrag(const juce::MouseEvent &e)
@@ -853,6 +861,8 @@ void Panel::build()
         scales.push_back({ c, 77.0f, false });
         print(k ? "BACK/NOTE" : "SELECT/GATE", { c.x, c.y + 77.0f + 18.5f });
         e->setName(k ? "BACK/NOTE" : "SELECT/GATE");
+        enc[k] = e;
+        e->position = [this, k] { return encPosition(k); };
         if (k) { e->onTurn = [this](int n) { turnBack(n); }; e->onPush = [this] { selected = -1; message("STEP: NONE CHOSEN", "---"); }; }
         else { e->onTurn = [this](int n) { turnSelect(n); }; e->onPush = [this] { if (mode != NORMAL) setMode(NORMAL); }; }
     }
@@ -1231,7 +1241,45 @@ void Panel::turnBack(int n)
         message("STEP " + juce::String(selected + 1) + " " + noteName(note), noteName(note));
         return;
     }
+    if (proc.hostPlaying.load()) {          /* (the DAW sets the tempo while it plays) */
+        message("TEMPO FROM THE DAW", "DAW");
+        return;
+    }
     stepParam(ba::X_BPM);
+}
+
+/* where the encoders stand: what they set right now (by mode and chosen step), from end to end like a knob */
+float Panel::encPosition(int k)
+{
+    auto &pt = proc.patch();
+    auto nrm = [&](int p) { return (proc.value(p) - ba::minOf(p)) / juce::jmax(1.0f, ba::maxOf(p) - ba::minOf(p)); };
+    const ba_step *s = selected >= 0 ? &pt.seq[selected] : nullptr;
+    if (k == 0) {
+        switch (mode) {
+        case PENV: return s ? (BA_PE_DECAY(s->pe) - 1) / 8.0f : 0.5f;
+        case SCALE: return nrm(P_ROOT);
+        case ARP: return nrm(P_AOCT);
+        case LFO: return nrm(P_LSYNC);
+        case RND: return nrm(P_RAMT);
+        case PLAYMODE: if (s) return (float)s->prob / (float)(BA_NPROB - 1); break;
+        default: break;
+        }
+        return s ? (float)s->gate / 10.0f : nrm(P_SHUFFLE);
+    }
+    switch (mode) {
+    case MOD: return s ? (float)s->mod / 127.0f : 0.5f;
+    case PENV: return s ? BA_PE_DEPTH(s->pe) / 9.0f : 0.5f;
+    case LAST: return nrm(P_LAST);
+    case PLAYMODE: return nrm(P_PMODE);
+    case TRANSP: return 0.5f;
+    case SCALE: return nrm(P_SCALE);
+    case ARP: return nrm(P_ADIR);
+    case LFO: return nrm(P_LSHAPE);
+    case RND: return nrm(P_RTGT);
+    default: break;
+    }
+    if (s) return (float)(s->note - 12) / 96.0f;
+    return proc.hostPlaying.load() ? (proc.bpmNow.load() - 30.0f) / 270.0f : nrm(ba::X_BPM);
 }
 
 /* REC: a key played lands on the step chosen, and the next one is chosen */
@@ -1312,6 +1360,7 @@ void Panel::updateDisplays()
 
 void Panel::timerCallback()
 {
+    for (auto *e : enc) if (e) e->refresh();
     /* pictures from the background: the case at once, the parts' exact pictures twice a second while they come in */
     if (backgroundReady.load() != seenBackground) { seenBackground = !seenBackground; repaint(); }
     if (int gen = pictureGeneration().load(); gen != seenGeneration && ++pictureTicks >= 15) {

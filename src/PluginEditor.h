@@ -75,6 +75,8 @@ public:
     Encoder(float d, juce::uint32 variant) : d(d), variant(variant) {}
     std::function<void(int)> onTurn;
     std::function<void()> onPush;
+    std::function<float()> position;   /* (0..1: where what it sets stands - it turns like the other knobs, end to end) */
+    void refresh();
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
@@ -83,7 +85,7 @@ public:
     float d;
     juce::uint32 variant;
 private:
-    float angle = 0.0f, wheelRest = 0.0f;
+    float angle = 0.0f, wheelRest = 0.0f, shown = -1.0f;
     int lastY = 0;
     bool dragged = false;
     void turn(int n);
@@ -178,6 +180,8 @@ public:
     /* the sequencer's panel state (DB-01 style: SHIFT + a step button picks a function) */
     enum Mode { NORMAL, ACC, SLIDE, MOD, PENV, LAST, PLAYMODE, TRANSP, SCALE, ARP, LFO, RND, CLEAR, COPY, PASTE, BANK, PATTERN };
     Mode mode = NORMAL;
+    Encoder *enc[2] = { nullptr, nullptr };
+    float encPosition(int k);
     bool shift = false, rec = false;
     int page = 0, selected = -1;                 /* the bar shown (0..3), the step chosen (0..63) */
     juce::uint32 blink = 0;
