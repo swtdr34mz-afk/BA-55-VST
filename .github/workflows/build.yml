@@ -129,7 +129,8 @@ jobs:
           done
           exit 1
 
-      # Windows: the VST3 only (no standalone .exe: Windows Defender flags unsigned ones)
+      # Windows: the VST3 (the main download); the standalone .exe in a zip of its own (unsigned: Windows Defender may
+      # warn about it, so it is never in the main download)
       - name: package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -140,6 +141,11 @@ jobs:
           Copy-Item -Recurse "$a/VST3/BA-55.vst3" $o/
           Copy-Item README.md $o/
           Compress-Archive -Path $o -DestinationPath BA-55-Windows.zip
+          $s = "BA-55-Windows-Standalone"
+          New-Item -ItemType Directory -Force $s | Out-Null
+          Copy-Item "$a/Standalone/BA-55.exe" $s/
+          Copy-Item README.md $s/
+          Compress-Archive -Path $s -DestinationPath BA-55-Windows-Standalone.zip
 
       - name: auval (macOS)
         if: runner.os == 'macOS'
@@ -190,6 +196,7 @@ jobs:
         shell: bash
         run: |
           v=$(tr -d ' \r\n' < VERSION 2>/dev/null || true)
+          [ -e BA-55-Windows-Standalone.zip ] && mv -v BA-55-Windows-Standalone.zip "BA-55-$v-Windows-Standalone.zip"
           for f in *-Windows.zip *-macOS.zip *-macOS.pkg *-Linux.tar.gz; do
             [ -e "$f" ] || continue
             case "$f" in *-"$v"-*) continue ;; esac
