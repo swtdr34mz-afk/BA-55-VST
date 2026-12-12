@@ -52,6 +52,10 @@ void ba_arp(ba_engine *e, int on) { ev_push(e, MEV_ARP, on != 0, 0); }
 /* ---- Takt: der Sequencer läuft in Sechzehnteln, wie am Gerät ---- */
 float ba_bpm(const ba_engine *e)
 {
+#ifdef BA_EXTERNAL_DRUMS
+    if (e->host_bpm > 0.0f)              /* (Plugin: der Host spielt - sein Tempo, genau) */
+        return e->host_bpm;
+#endif
     if (e->ext && e->ext_bpm > 0.0f)
         return e->ext_bpm;
     return (float)(e->pt->bpm < 30 ? 30 : e->pt->bpm > 300 ? 300 : e->pt->bpm);
@@ -296,6 +300,11 @@ static void arp_tick(ba_engine *e)
 /* 24 Pulse pro Viertel: das Tempo gemessen, und alle 6 Pulse ein Sechzehntel */
 static void clock_tick(ba_engine *e)
 {
+#ifdef BA_EXTERNAL_DRUMS
+    if (e->host_bpm > 0.0f)              /* (Plugin: der Host sagt das Tempo; geschätzt war es nach einem Start eine Weile falsch) */
+        e->ext_bpm = e->host_bpm;
+    else
+#endif
     if (e->last_clock) {
         uint32_t d = e->counter - e->last_clock;
         if (d > 0u && (float)d < e->sr) {

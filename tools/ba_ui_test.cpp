@@ -158,6 +158,27 @@ int main()
         check(turned < still * 1.6 + 0.002, "turning CUTOFF/DRIVE: no zipper or clicks");
     }
     {
+        /* the reported case: the first bar after a start had the wrong tempo (estimated from the clock pulses, thrown
+           off by the pause before), so gates and envelopes were off until it settled; the host's tempo now, at once */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        proc.prepareToPlay(48000.0, 256);
+        Head head; proc.setPlayHead(&head);
+        double worst = 0.0;
+        for (int round = 0; round < 3; ++round) {
+            head.playing = true; head.bpm = round == 1 ? 97.0 : 128.0;
+            for (int b = 0; b < 400; ++b) {
+                run(proc, 1, 256, &head);
+                head.ppq += head.bpm / 60.0 * 256.0 / 48000.0;
+                if (b > 2) worst = std::max(worst, std::abs(proc.engineBpm() - head.bpm));
+            }
+            head.playing = false;
+            run(proc, 600, 256, &head);                   /* stopped (and resting) a while */
+        }
+        std::printf("    worst tempo error after a start: %.3f bpm\n", worst);
+        check(worst < 0.01, "from the first step after a start: the host's exact tempo");
+    }
+    {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */
         BaProcessor proc;
         proc.setCurrentProgram(0);
