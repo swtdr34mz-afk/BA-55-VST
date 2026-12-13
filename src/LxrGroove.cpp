@@ -57,7 +57,7 @@ void LxrGroove::lockIn()
 
 /* the kits: one per style, on top of the LXR's init kit. Kick on Drum 1, clap / snare on the Snare (repeats > 0: a
  * clap), hats on the HiHat, perc on Drum 2 (conga, blip, tom) or Drum 3 (rim). Waves: 0 sine, 1 tri, 2 saw, 3 square,
- * 4 noise; filter 0 LP, 1 HP, 2 BP; decimation 127 = clean, lower = crushed. */
+ * 4 noise (silent on the hats: they are square oscillators, as on the 808/909); filter 0 LP, 1 HP, 2 BP; decimation 127 = clean, lower = crushed. */
 struct Kit {
     float kHz, kLen;                       /* kick: pitch, length (s) with RELEASE in the middle */
     int kEg, kAmt, kDrive, kClick, kWave, kFm, kDec;
@@ -69,25 +69,25 @@ struct Kit {
 };
 static const Kit KITS[BA_NSTYLES] = {
     /* HOUSE: round warm kick, short clap, soft 909-ish hats */
-    { 54, .38f, 30, 40, 55, 20, 0, 0, 127, 45, 1, 110, 110, 10, 30, 105, 0, 0, 63, 127, 44, 4, 3, 3, 60, 110, 6, 24, 108, 10, 63, 127, 62, 12, 20, 30, 0, 127, 60, 1.2f },
+    { 54, .38f, 30, 40, 55, 20, 0, 0, 127, 45, 1, 110, 110, 10, 30, 105, 0, 0, 63, 127, 44, 3, 3, 3, 60, 110, 6, 24, 108, 10, 63, 127, 62, 12, 20, 30, 0, 127, 60, 1.2f },
     /* TECHHOUSE: tight punchy kick, snappy dry clap, bright short hats */
-    { 51, .27f, 22, 52, 75, 45, 0, 0, 127, 47, 1, 108, 127, 9, 28, 115, 0, 0, 66, 127, 56, 4, 3, 3, 70, 120, 4, 10, 112, 0, 70, 127, 58, 10, 18, 34, 0, 127, 64, 1.1f },
+    { 51, .27f, 22, 52, 75, 45, 0, 0, 127, 47, 1, 108, 127, 9, 28, 115, 0, 0, 66, 127, 56, 3, 3, 3, 70, 120, 4, 10, 112, 0, 70, 127, 58, 10, 18, 34, 0, 127, 64, 1.1f },
     /* TECHNO: long, distorted, rumbling kick, dark short clap, metallic ride-like hats */
     { 47, .55f, 34, 48, 110, 30, 0, 0, 127, 43, 1, 112, 100, 10, 30, 95, 10, 0, 70, 127, 70, 3, 3, 2, 80, 120, 5, 30, 100, 40, 90, 127, 36, 22, 40, 40, 30, 100, 56, 0.62f },
     /* TRANCE: clean punchy kick, bright clap, airy rolling hats */
-    { 50, .30f, 24, 60, 60, 55, 0, 0, 127, 50, 1, 108, 127, 10, 30, 120, 0, 0, 63, 127, 64, 4, 4, 4, 60, 110, 4, 22, 116, 0, 63, 127, 60, 10, 20, 30, 0, 127, 66, 1.2f },
+    { 50, .30f, 24, 60, 60, 55, 0, 0, 127, 50, 1, 108, 127, 10, 30, 120, 0, 0, 63, 127, 64, 3, 3, 3, 60, 110, 4, 22, 108, 0, 63, 127, 60, 10, 20, 30, 0, 127, 66, 1.2f },
     /* ACID: 909-style kick with its click, 909 clap, crisp 909 hats and rimshot */
-    { 52, .35f, 28, 50, 80, 60, 0, 0, 127, 46, 1, 108, 120, 10, 32, 112, 0, 0, 70, 127, 58, 4, 3, 3, 70, 115, 5, 20, 108, 0, 70, 127, 60, 10, 20, 30, 0, 127, 70, 1.0f },
+    { 52, .35f, 28, 50, 80, 60, 0, 0, 127, 46, 1, 108, 120, 10, 32, 112, 0, 0, 70, 127, 58, 3, 3, 3, 70, 115, 5, 20, 108, 0, 70, 127, 60, 10, 20, 30, 0, 127, 70, 1.0f },
     /* DNB: short clicky kick, a tight clap, crisp fast hats */
-    { 58, .20f, 16, 70, 70, 80, 0, 0, 127, 52, 1, 105, 127, 8, 26, 120, 0, 0, 70, 127, 66, 4, 3, 3, 70, 120, 3, 14, 120, 0, 70, 127, 62, 8, 16, 30, 0, 127, 80, 1.25f },
-    /* DUBSTEP: deep boomy kick, a heavy distorted snare with body */
-    { 45, .50f, 36, 44, 85, 40, 0, 0, 127, 48, 1, 88, 105, 17, 0, 105, 0, 0, 100, 127, 60, 4, 3, 3, 65, 115, 4, 18, 110, 0, 80, 127, 32, 20, 40, 44, 0, 127, 60, 0.9f },
+    { 58, .20f, 16, 70, 70, 80, 0, 0, 127, 52, 1, 105, 127, 8, 26, 120, 0, 0, 70, 127, 66, 3, 3, 3, 70, 120, 3, 14, 120, 0, 70, 127, 62, 8, 16, 30, 0, 127, 80, 1.25f },
+    /* DUBSTEP: deep punchy kick, a big clean snare with body, plain metal hats */
+    { 46, .42f, 30, 50, 80, 45, 0, 0, 127, 50, 1, 95, 120, 14, 0, 115, 0, 0, 75, 127, 60, 3, 3, 3, 65, 115, 4, 18, 110, 0, 80, 127, 32, 20, 40, 44, 0, 127, 60, 0.9f },
     /* GLITCHPOP: tiny clicky kick, a crushed clap, square hats - bitcrushed */
     { 60, .18f, 12, 80, 60, 90, 0, 0, 70, 54, 1, 105, 127, 8, 26, 118, 0, 0, 66, 100, 72, 3, 3, 3, 90, 100, 3, 12, 110, 0, 80, 45, 70, 6, 10, 60, 50, 60, 84, 1.3f },
     /* EDM: huge driven kick with a big click, wide clap, bright open hats */
-    { 48, .45f, 30, 70, 120, 100, 0, 0, 127, 47, 1, 110, 127, 11, 32, 122, 0, 0, 70, 127, 66, 4, 4, 3, 70, 115, 4, 26, 118, 0, 75, 127, 60, 10, 20, 30, 0, 127, 66, 0.58f },
-    /* IDM: short tonal FM kick, a dry clap, FM metal hats - lightly crushed */
-    { 65, .16f, 10, 90, 50, 70, 1, 40, 90, 56, 1, 105, 115, 8, 26, 110, 0, 0, 63, 110, 80, 0, 3, 2, 100, 40, 3, 16, 90, 70, 63, 85, 70, 7, 12, 50, 80, 90, 90, 1.3f },
+    { 48, .45f, 30, 70, 120, 100, 0, 0, 127, 47, 1, 110, 127, 11, 32, 122, 0, 0, 70, 127, 66, 3, 3, 3, 70, 115, 4, 26, 108, 0, 75, 127, 60, 10, 20, 30, 0, 127, 66, 0.58f },
+    /* IDM: short tonal FM kick, a tight dry snare, FM metal hats - lightly crushed */
+    { 65, .16f, 10, 90, 50, 70, 1, 40, 90, 58, 1, 100, 127, 7, 0, 118, 0, 0, 66, 110, 80, 0, 3, 2, 100, 40, 3, 16, 90, 70, 63, 85, 70, 7, 12, 50, 80, 90, 90, 1.3f },
 };
 
 void LxrGroove::applyKit(bool all)
