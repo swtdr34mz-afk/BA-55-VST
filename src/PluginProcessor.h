@@ -99,6 +99,7 @@ private:
 
     /* the host's clock: its sixteenths shuffled, six ticks each */
     bool wasHostPlaying = false, startAtTick = false;
+    std::vector<int> keys;                       /* (the host's MIDI keys held: they transpose the pattern from its first step) */
     int64_t nextTick = 0;                        /* the next tick to send (24 a beat) */
     struct Tick { int64_t at; };
     std::vector<int64_t> tickAt;                 /* engine samples of the ticks this block */
