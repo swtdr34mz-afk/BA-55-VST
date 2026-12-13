@@ -17,6 +17,51 @@ typedef struct {
     uint8_t perc;                        /* 0 Rim (hoch, kurz), 1 Blip (Tonhöhe zufällig), 2 Tom */
 } style_t;
 
+#ifdef BA_EXTERNAL_DRUMS
+/* (nur im Plugin: eigene Muster je Genre, gespielt auf der LXR; ihr Klang steht in src/LxrGroove.cpp) */
+static const style_t STYLES[BA_NSTYLES] = {
+    /* HOUSE: Clap auf 2 und 4, offene Hat auf der Offbeat, leiser Shaker dazwischen, Congas, viel MPC-Swing */
+    {"X...X...X...X...X...X...X...X...", "....X.......X.......X.......X...",
+     ".g...g...g...g...g...g...g...gx.", "..X...X...X...X...X...X...X...X.", "......x..x......x.....x..x..x...",
+     0.16f, 0, 54.0f, 0.38f, 0.45f, 0.35f, 1},
+    /* TECHHOUSE: trocken und knapp, geshuffelte Sechzehntel, kurze Hat, Rim synkopiert */
+    {"X...X...X...X...X...X...X...X...", "....X.......X.......X.......X...",
+     ".x.g.x.g.x.g.x.x.x.g.x.g.x.g.xgx", "..X...X...X...X...X...X...X...X.", "...x..x....x.x.....x..x...x...x.",
+     0.11f, 0, 51.0f, 0.32f, 0.55f, 0.45f, 0},
+    /* TECHNO: gerade, die Kick treibt (mit Rumble davor), Clap nur auf 4, metallische Hats, Industrial-Toms */
+    {"X...X...X...X..gX...X...X...X..g", "............x...............x...",
+     ".g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x", "..X...X...X...X...X...X...X...X.", "......x.......x.x.....x.......x.",
+     0.0f, 0, 47.0f, 0.55f, 0.35f, 0.75f, 2},
+    /* TRANCE: gerade, rollende offene Offbeat-Hat, helle Clap, ein Wirbel ans Ende */
+    {"X...X...X...X...X...X...X...X...", "....X.......X.......X.......XgxX",
+     "gg..gg..gg..gg..gg..gg..gg..gg..", "..X...X...X...X...X...X...X...X.", "................................",
+     0.0f, 0, 50.0f, 0.30f, 0.65f, 0.45f, 0},
+    /* ACID: 909-Acid-House, betonte Sechzehntel-Hats, Rimshots, leichter Swing */
+    {"X...X...X...X...X...X...X...X.g.", "....X.......X.......X.......X...",
+     "xgXgxgXgxgXgxgXgxgXgxgXgxgXgxgXg", "..............X...............X.", "..x..x....x..x.....x..x....x..x.",
+     0.06f, 0, 52.0f, 0.35f, 0.50f, 0.50f, 0},
+    /* DNB: Two-Step (zweite Kick vor die zweite Snare), Crack-Snare mit Ghost Notes, schnelle Hats */
+    {"X.........X.....X.x.......X.....", "....X..g....X.g.....X..g....X..g",
+     "x.g.x.gxx.g.x.g.x.g.x.gxx.g.x.gx", "..............x...............x.", "...g..g....g..g...g..g....g..g..",
+     0.0f, 1, 58.0f, 0.24f, 0.80f, 0.40f, 0},
+    /* DUBSTEP: Halftime - Kick auf 1, schwere Snare auf 3, Hats in Dreiergruppen, tiefe Toms */
+    {"X.........x.....X......x.x.....", "........X...............X.......",
+     "x..x..x..x..x..xx..x..x..x..x..x", "..............................X.", "...........x...........x...x....",
+     0.0f, 1, 45.0f, 0.55f, 0.45f, 0.70f, 2},
+    /* GLITCHPOP: Pop-Backbeat, kleine knackige Kick, stotternde Hats, Blips - alles bitgecrusht */
+    {"X......X..X.....X......X.X....x.", "....X.......X.......X.......X.X.",
+     "x.xrx.x.x.xrx.x.x.xrx.x.x.x.rrrr", "......x...............x.........", ".x.....x..x...x..x..g....x..x...",
+     0.03f, 0, 60.0f, 0.20f, 0.90f, 0.40f, 1},
+    /* EDM: Big Room - riesige Kick, breite Clap, offene Offbeat-Hat, sonst Platz */
+    {"X...X...X...X...X...X...X...X.x.", "....X.......X.......X.......X...",
+     "................................", "..X...X...X...X...X...X...X...X.", "................................",
+     0.0f, 0, 48.0f, 0.45f, 0.70f, 0.80f, 0},
+    /* IDM: gebrochen, Ghost Notes, Wirbel, die Perc im Dreier gegen den Vierer */
+    {"X..x....X.x...x.X....x..X..x.x..", "....X..g....X.g.....X.x..g.X....",
+     "xrx.xx.rx.xxr.x.xrxx.x.rx.x.xrrr", ".....x.........x.........x......", "x..x..x..x..x..x..x..x..x..x..x.",
+     0.0f, 1, 65.0f, 0.18f, 0.85f, 0.55f, 1},
+};
+#else
 static const style_t STYLES[BA_NSTYLES] = {
     {"X...X...X...X...X...X...X...X...", "....X.......X.......X.......X...",
      "x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.gx", "..X...X...X...X...X...X...X...X.", "................................",
@@ -49,6 +94,7 @@ static const style_t STYLES[BA_NSTYLES] = {
      "xrx.xx.rx.xxr.x.xrxx.x.rx.x.xrrr", ".....x.........x.........x......", "..x..x.x...x..x..x..x...x.x..x.x",
      0.0f, 1, 65.0f, 0.18f, 0.85f, 0.55f, 1},                                     /* IDM */
 };
+#endif
 
 void ba_groove_init(ba_groove *g)
 {
@@ -214,12 +260,45 @@ static void groove_render_ext(ba_engine *e, float *l, float *r, int n)
     float drums = (float)g->drums / 127.0f, dl = drums * drums * 0.8f;   /* (Platz für den Bass vor dem Limiter) */
     float dL[256], dR[256];
     int kickAt[16], nk = 0, q, i, kq = 0;
-    for (q = 0; q < e->gqn; q++)
-        if (groove_fire_ext(e, e->gq[q].step) && nk < 16)
-            kickAt[nk++] = e->gq[q].off;
-    e->gqn = 0;
     if (n > 256)
         n = 256;
+    {   /* der Swing: die zweite Sechzehntel kommt später (auch über den Block hinaus); jeder Schlag an seiner Stelle */
+        float sw = STYLES[grv_style(e)].swing, g16 = sr * 15.0f / ba_bpm(e);
+        ba_gtrig keep[16];
+        int nkeep = 0;
+        for (q = 0; q < e->gdln; q++) {   /* (erst, was der letzte Block geschoben hat) */
+            if (e->gdl[q].off < n) {
+                e->drum_at = e->gdl[q].off;
+                if (groove_fire_ext(e, e->gdl[q].step) && nk < 16)
+                    kickAt[nk++] = e->drum_at;
+            } else if (nkeep < 16) {
+                keep[nkeep] = e->gdl[q];
+                keep[nkeep++].off = (int16_t)(e->gdl[q].off - n);
+            }
+        }
+        for (q = 0; q < e->gqn; q++) {
+            int off = e->gq[q].off + ((e->gq[q].step & 1) ? (int)(sw * g16) : 0);
+            if (off < n) {
+                e->drum_at = off;
+                if (groove_fire_ext(e, e->gq[q].step) && nk < 16)
+                    kickAt[nk++] = off;
+            } else if (nkeep < 16) {
+                keep[nkeep].step = e->gq[q].step;
+                keep[nkeep++].off = (int16_t)(off - n);
+            }
+        }
+        for (q = 0; q < nkeep; q++)
+            e->gdl[q] = keep[q];
+        e->gdln = nkeep;
+        e->drum_at = 0;
+        for (q = 1; q < nk; q++) {        /* (die Stellen der Kicks der Reihe nach, für die Sidechain) */
+            int v = kickAt[q], j = q;
+            for (; j > 0 && kickAt[j - 1] > v; j--)
+                kickAt[j] = kickAt[j - 1];
+            kickAt[j] = v;
+        }
+    }
+    e->gqn = 0;
     e->drum_render(e->drum_user, dL, dR, n);
     for (i = 0; i < n; i++) {
         float gain, L, R;

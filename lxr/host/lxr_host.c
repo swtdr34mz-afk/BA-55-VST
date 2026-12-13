@@ -148,6 +148,7 @@ void lxr_init(void)
     part(velocityModulators, sizeof(velocityModulators));
     part(activeParameters, sizeof(activeParameters));
     part(mixer_decimation_cnt, 6 * sizeof(float));
+    part(mixer_voice_samples, 6 * sizeof(uint16_t));   /* (the decimator holds a sample per voice) */
     part(mixer_decimation_rate, 7 * sizeof(float));
     part(mixer_audioRouting, 6);
     part(mixer_limiterGain, 2 * sizeof(float));

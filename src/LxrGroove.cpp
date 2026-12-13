@@ -41,6 +41,7 @@ LxrGroove::~LxrGroove()
 void LxrGroove::attach(ba_engine *e, const ba_groove *g)
 {
     gv = g;
+    eng = e;
     e->drum_hit = &LxrGroove::hit;
     e->drum_render = &LxrGroove::render;
     e->drum_user = this;
@@ -54,10 +55,45 @@ void LxrGroove::lockIn()
     owner = this;
 }
 
-/* the kit: the LXR's init kit, then the GROOVE's style and knobs on its kick, snare, hats and perc */
+/* the kits: one per style, on top of the LXR's init kit. Kick on Drum 1, clap / snare on the Snare (repeats > 0: a
+ * clap), hats on the HiHat, perc on Drum 2 (conga, blip, tom) or Drum 3 (rim). Waves: 0 sine, 1 tri, 2 saw, 3 square,
+ * 4 noise; filter 0 LP, 1 HP, 2 BP; decimation 127 = clean, lower = crushed. */
+struct Kit {
+    float kHz, kLen;                       /* kick: pitch, length (s) with RELEASE in the middle */
+    int kEg, kAmt, kDrive, kClick, kWave, kFm, kDec;
+    int sCoarse, sWave, sNoise, sNoiseF, sLen, sRep, sFilt, sReso, sType, sDist, sDec;
+    int hCoarse, hW1, hW2, hW3, hF1, hF2, hClosed, hOpen, hFilt, hReso, hDist, hDec;
+    int pCoarse, pLen, pEg, pAmt, pFm, pDec;   /* Drum 2 (conga / blip / tom) */
+    int rCoarse;                               /* Drum 3 (rim) */
+    float gain;                                /* (the styles about equally loud) */
+};
+static const Kit KITS[BA_NSTYLES] = {
+    /* HOUSE: round warm kick, roomy clap, soft 909-ish hats, congas */
+    { 54, .38f, 30, 40,  55,  20, 0,  0, 127,  45, 1, 112, 100, 20, 40,  90,  0, 0,  63, 127,  44, 4, 3, 3,  60, 110, 6, 24, 108, 10,  63, 127,  62, 12, 20, 30,  0, 127,  60, 1.2f },
+    /* TECHHOUSE: tight punchy kick, snappy dry clap, bright short hats, rim */
+    { 51, .27f, 22, 52,  75,  45, 0,  0, 127,  47, 1, 100, 127, 12, 30, 110,  0, 0,  75, 127,  56, 4, 3, 3,  70, 120, 4, 10, 112,  0,  70, 127,  58, 10, 18, 34,  0, 127,  64, 1.1f },
+    /* TECHNO: long, distorted, rumbling kick, dark clap, metallic ride-like hats, industrial toms */
+    { 47, .55f, 34, 48, 110,  30, 0,  0, 127,  42, 1, 118,  80, 24, 44,  70, 30, 0,  90, 127,  70, 3, 3, 2,  80, 120, 5, 30, 100, 40,  90, 127,  36, 22, 40, 40, 30, 100,  56, 0.62f },
+    /* TRANCE: clean punchy kick, bright clap, airy rolling hats */
+    { 50, .30f, 24, 60,  60,  55, 0,  0, 127,  50, 1, 105, 127, 16, 30, 127,  0, 0,  63, 127,  64, 4, 4, 4,  60, 110, 4, 22, 116,  0,  63, 127,  60, 10, 20, 30,  0, 127,  66, 1.2f },
+    /* ACID: 909-style kick with its click, 909 clap, crisp 909 hats and rimshot */
+    { 52, .35f, 28, 50,  80,  60, 0,  0, 127,  46, 1, 108, 120, 14, 34, 110,  0, 0,  70, 127,  58, 4, 3, 3,  70, 115, 5, 20, 108,  0,  70, 127,  60, 10, 20, 30,  0, 127,  70, 1.0f },
+    /* DNB: short clicky kick, a cracking snare (tone + noise, distorted), crisp fast hats, shaker rim */
+    { 58, .20f, 16, 70,  70,  80, 0,  0, 127,  60, 1,  80, 127, 13,  0, 127,  0, 0, 100, 127,  66, 4, 3, 3,  70, 120, 3, 14, 120,  0,  70, 127,  62,  8, 16, 30,  0, 127,  80, 1.25f },
+    /* DUBSTEP: deep boomy kick, a heavy distorted snare with body, low toms */
+    { 45, .50f, 36, 44,  85,  40, 0,  0, 127,  48, 1,  90, 100, 26,  0, 100,  0, 0, 120, 127,  60, 4, 3, 3,  65, 115, 4, 18, 110,  0,  80, 127,  32, 20, 40, 44,  0, 127,  60, 0.9f },
+    /* GLITCHPOP: tiny clicky kick, snappy pitched snare, square hats - all bitcrushed; FM blips */
+    { 60, .18f, 12, 80,  60,  90, 0,  0,  70,  66, 1,  70, 127,  9,  0, 127,  0, 0,  80,  50,  72, 3, 3, 3,  90, 100, 3, 12, 110,  0,  80,  45,  70,  6, 10, 60, 50,  60,  84, 1.3f },
+    /* EDM: huge driven kick with a big click, wide clap, bright open hats */
+    { 48, .45f, 30, 70, 120, 100, 0,  0, 127,  46, 1, 115, 127, 22, 48, 127,  0, 0, 100, 127,  66, 4, 4, 3,  70, 115, 4, 26, 118,  0,  75, 127,  60, 10, 20, 30,  0, 127,  66, 0.58f },
+    /* IDM: short tonal FM kick, ringing band-passed snare, FM metal hats, FM blips - lightly crushed */
+    { 65, .16f, 10, 90,  50,  70, 1, 40,  90,  70, 0,  60, 110, 11,  0,  90, 60, 2,  63,  80,  80, 0, 3, 2, 100,  40, 3, 16,  90, 70,  63,  85,  70,  7, 12, 50, 80,  90,  90, 1.3f },
+};
+
 void LxrGroove::applyKit(bool all)
 {
-    const int style = gv ? gv->style : 0, kick = gv ? gv->kick : 64, tune = gv ? gv->tune : 64, hats = gv ? gv->hats : 90;
+    const int style = gv ? std::max(0, std::min(BA_NSTYLES - 1, (int)gv->style)) : 0;
+    const int kick = gv ? gv->kick : 64, tune = gv ? gv->tune : 64, hats = gv ? gv->hats : 90, rel = gv ? gv->rel : 60;
     if (all) {
         for (int p = 0; p < lxr_param_count(); ++p) lxr_param(p, lxr_init_kit(p));
         for (int v = 0; v < 6; ++v) {
@@ -67,48 +103,86 @@ void LxrGroove::applyKit(bool all)
             lxr_lfo_target(v, PAR_VOL1 + v);
             lxr_param(PAR_AMOUNT_LFO1 + v, 0);
         }
-        kitStyle = kitKick = kitTune = kitHats = -1;
+        kitStyle = kitKick = kitTune = kitHats = kitRel = -1;
     }
-    if (style == kitStyle && kick == kitKick && tune == kitTune && hats == kitHats) return;
-    float ktune, kdec, kclick, kdrive;
-    int snare, perc;
-    ba_groove_style_info(style, &ktune, &kdec, &kclick, &kdrive, &snare, &perc);
-    const float km = (float)kick / 127.0f, tn = ((float)tune - 64.0f) / 64.0f;
-    /* the kick: its pitch from the style and TUNE; KICK short and punchy .. long and boomy */
-    lxr_param(PAR_COARSE1, clamp127(31.0f + 12.0f * std::log2(ktune / 50.0f) + 7.0f * tn));
-    lxr_param(PAR_VELOD1, clamp127(21.0f * std::pow(kdec / 0.35f, 0.6f) * std::pow(2.0f, (km - 0.5f) * 1.6f)));
-    lxr_param(PAR_MODAMNT1, clamp127(40.0f + 14.0f * (1.0f - km) + 20.0f * kclick));
-    lxr_param(PAR_DRIVE1, clamp127(40.0f + 60.0f * kdrive * (0.6f + 0.8f * km)));
-    /* clap or snare */
-    lxr_param(PAR_COARSE4, clamp127(45.0f + 6.0f * tn));
-    lxr_param(PAR_REPEAT4, snare ? 0 : 34);
-    lxr_param(PAR_MIX1, snare ? 61 : 112);
-    lxr_param(PAR_VELOD4, snare ? 10 : 16);
+    if (style == kitStyle && kick == kitKick && tune == kitTune && hats == kitHats && rel == kitRel) return;
+    const Kit &k = KITS[style];
+    const float km = (float)kick / 127.0f, rm = (float)rel / 127.0f, tn = ((float)tune - 64.0f) / 64.0f;
+    if (style != kitStyle) {               /* the style's sound (the knobs below only move parts of it) */
+        lxr_param(PAR_OSC_WAVE_DRUM1, k.kWave);
+        lxr_param(PAR_FMAMNT1, k.kFm);
+        lxr_param(PAR_FM_FREQ1, k.kFm ? 90 : 0);
+        lxr_param(PAR_MOD_EG1, k.kEg);
+        lxr_param(PAR_TRANS1_WAVE, 1);
+        lxr_param(PAR_TRANS1_FREQ, 40);
+        lxr_param(PAR_VOICE_DECIMATION1, k.kDec);
+        lxr_param(PAR_OSC_WAVE_SNARE, k.sWave);
+        lxr_param(PAR_MIX1, k.sNoise);
+        lxr_param(PAR_NOISE_FREQ1, k.sNoiseF);
+        lxr_param(PAR_VELOD4, k.sLen);
+        lxr_param(PAR_REPEAT4, k.sRep);
+        lxr_param(PAR_FILTER_FREQ_4, k.sFilt);
+        lxr_param(PAR_RESO_4, k.sReso);
+        lxr_param(PAR_FILTER_TYPE_4, k.sType);
+        lxr_param(PAR_SNARE_DISTORTION, k.sDist);
+        lxr_param(PAR_VOICE_DECIMATION4, k.sDec);
+        lxr_param(PAR_WAVE1_HH, k.hW1);
+        lxr_param(PAR_WAVE2_HH, k.hW2);
+        lxr_param(PAR_WAVE3_HH, k.hW3);
+        lxr_param(PAR_MOD_OSC_F1, k.hF1);
+        lxr_param(PAR_MOD_OSC_F2, k.hF2);
+        lxr_param(PAR_VELOD6_CLOSED, k.hClosed);
+        lxr_param(PAR_VELOD6_OPEN, k.hOpen);
+        lxr_param(PAR_FILTER_FREQ_6, k.hFilt);
+        lxr_param(PAR_RESO_6, k.hReso);
+        lxr_param(PAR_HAT_DISTORTION, k.hDist);
+        lxr_param(PAR_VOICE_DECIMATION6, k.hDec);
+        lxr_param(PAR_VOICE_DECIMATION5, k.hDec);
+        lxr_param(PAR_VELOD2, k.pLen);
+        lxr_param(PAR_MOD_EG2, k.pEg);
+        lxr_param(PAR_MODAMNT2, k.pAmt);
+        lxr_param(PAR_FMAMNT2, k.pFm);
+        lxr_param(PAR_FM_FREQ2, k.pFm ? 70 : 0);
+        lxr_param(PAR_VOICE_DECIMATION2, k.pDec);
+        lxr_param(PAR_VOICE_DECIMATION3, k.pDec);
+    }
+    /* the kick: its pitch from the style and TUNE; RELEASE how long it rings (and how slowly the bass comes back);
+       KICK how hard it hits - soft and round .. clicky, driven, a deep pitch drop */
+    const float len = k.kLen * std::pow(2.0f, (rm - 0.5f) * 3.0f) * std::pow(2.0f, (km - 0.5f) * 0.5f);
+    lxr_param(PAR_COARSE1, clamp127(31.0f + 12.0f * std::log2(k.kHz / 50.0f) + 7.0f * tn));
+    lxr_param(PAR_VELOD1, clamp127(10.0f + len / 0.024f));   /* (its decay rings about 24 ms per step) */
+    lxr_param(PAR_MODAMNT1, clamp127((float)k.kAmt * (0.6f + 0.8f * km)));
+    lxr_param(PAR_DRIVE1, clamp127((float)k.kDrive * (0.5f + km)));
+    lxr_param(PAR_TRANS1_VOL, clamp127((float)k.kClick * (0.4f + 1.2f * km)));
+    /* clap / snare, perc, rim and hats follow TUNE too */
+    lxr_param(PAR_COARSE4, clamp127((float)k.sCoarse + 6.0f * tn));
+    lxr_param(PAR_COARSE2, clamp127((float)k.pCoarse + 6.0f * tn));
+    lxr_param(PAR_COARSE3, clamp127((float)k.rCoarse + 6.0f * tn));
+    lxr_param(PAR_COARSE6, clamp127((float)k.hCoarse + 4.0f * tn));
     /* the hats' level */
     lxr_param(PAR_VOL6, clamp127((float)hats));
-    /* the perc: a tom lower, a blip higher, by TUNE */
-    lxr_param(PAR_COARSE2, clamp127((perc == 2 ? 36.0f : 52.0f) + 6.0f * tn));
-    kitStyle = style; kitKick = kick; kitTune = tune; kitHats = hats;
+    kitStyle = style; kitKick = kick; kitTune = tune; kitHats = hats; kitRel = rel;
 }
 
 void LxrGroove::hit(void *self, int lane, float vel, int extra)
 {
     auto *g = static_cast<LxrGroove *>(self);
     const int v = std::max(1, std::min(127, (int)std::lround(vel * 127.0f)));
+    const int at = g->eng ? std::max(0, g->eng->drum_at) : 0;     /* (where in this block the step falls) */
     switch (lane) {
-    case 0: g->pending.push_back({ 0, v, 60 }); break;
-    case 1: g->pending.push_back({ 3, v, 60 }); break;
+    case 0: g->pending.push_back({ 0, v, 60, at }); break;
+    case 1: g->pending.push_back({ 3, v, 60, at }); break;
     case 2:
-        g->pending.push_back({ 5, v, 60 });
-        if (extra) g->pending.push_back({ 5, std::max(1, v * 2 / 3), 60 });   /* (a roll: the second hit in the next block) */
+        g->pending.push_back({ 5, v, 60, at });
+        if (extra) g->pending.push_back({ 5, std::max(1, v * 2 / 3), 60, at + 3 * lxr_block() });   /* (a roll) */
         break;
-    case 3: g->pending.push_back({ 6, v, 60 }); break;
+    case 3: g->pending.push_back({ 6, v, 60, at }); break;
     default:
-        if (extra == 0) g->pending.push_back({ 2, v, 60 });                    /* rim: Drum 3 */
-        else if (extra == 2) g->pending.push_back({ 1, v, 48 + (int)(g->rnd % 7u) });
-        else {
+        if (extra == 0) g->pending.push_back({ 2, v, 60, at });                /* rim: Drum 3 */
+        else if (extra == 2) g->pending.push_back({ 1, v, 48 + (int)(g->rnd % 7u), at });   /* tom */
+        else {                                                                  /* conga / blip: a pitch around */
             g->rnd = g->rnd * 1664525u + 1013904223u;
-            g->pending.push_back({ 1, v, 60 + (int)((g->rnd >> 24) % 25u) });   /* blip: a random pitch */
+            g->pending.push_back({ 1, v, 60 + (int)((g->rnd >> 24) % 25u), at });
         }
         break;
     }
@@ -128,12 +202,12 @@ void LxrGroove::render(void *self, float *l, float *r, int n)
     g->applyKit(false);
     const int B = lxr_block();
     while (g->fifoN < n) {
-        /* the hits waiting go into the next block (a roll's second hit one block later) */
+        /* each hit in the block of its place (the blocks are 64 samples, as on the hardware); a hit for later waits */
         bool hatDone = false;
         size_t keep = 0;
         for (size_t i = 0; i < g->pending.size(); ++i) {
             const auto h = g->pending[i];
-            if (h.track == 5 && hatDone) { g->pending[keep++] = h; continue; }
+            if (h.at >= g->fifoN + B / 2 || (h.track == 5 && hatDone)) { g->pending[keep++] = h; continue; }
             if (h.track == 5) hatDone = true;
             lxr_trigger(h.track, h.vel, h.note);
         }
@@ -141,11 +215,12 @@ void LxrGroove::render(void *self, float *l, float *r, int n)
         lxr_render(g->fifoL + g->fifoN, g->fifoR + g->fifoN);
         g->fifoN += B;
     }
+    for (auto &h : g->pending) h.at = std::max(0, h.at - n);   /* (still waiting: their place in the next call) */
     float peak = 0.0f;
     for (int i = 0; i < n; ++i) peak = std::max(peak, std::max(std::abs(g->fifoL[i]), std::abs(g->fifoR[i])));
     g->quiet = peak < 1.0e-5f ? g->quiet + n : 0;
-    std::memcpy(l, g->fifoL, sizeof(float) * (size_t)n);
-    std::memcpy(r, g->fifoR, sizeof(float) * (size_t)n);
+    const float gn = KITS[std::max(0, std::min(BA_NSTYLES - 1, g->kitStyle))].gain;
+    for (int i = 0; i < n; ++i) { l[i] = g->fifoL[i] * gn; r[i] = g->fifoR[i] * gn; }
     g->fifoN -= n;
     std::memmove(g->fifoL, g->fifoL + n, sizeof(float) * (size_t)g->fifoN);
     std::memmove(g->fifoR, g->fifoR + n, sizeof(float) * (size_t)g->fifoN);

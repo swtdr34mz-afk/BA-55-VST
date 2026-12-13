@@ -14,6 +14,62 @@
 #include <cmath>
 #include <cstdio>
 
+
+#include "../src/LxrGroove.h"
+/* the LXR kick alone: how long it rings (seconds until -40 dB under its peak) for a style and KICK / RELEASE */
+static float kickLen(int style, int kick, int rel, int lane = 0)
+{
+    static ba_engine eng {};
+    ba_groove g; ba_groove_init(&g);
+    g.style = (uint8_t)style; g.kick = (uint8_t)kick; g.rel = (uint8_t)rel;
+    LxrGroove lx; lx.attach(&eng, &g);
+    LxrGroove::hit(&lx, lane, 1.0f, 0);
+    std::vector<float> env;
+    float l[256], r[256];
+    for (int b = 0; b < 44100 * 3 / 256; ++b) {
+        LxrGroove::render(&lx, l, r, 256);
+        float pk = 0.0f; for (int i = 0; i < 256; ++i) pk = std::max(pk, std::abs(l[i]) + std::abs(r[i]));
+        env.push_back(pk);
+    }
+    float top = 0.0f; for (float e : env) top = std::max(top, e);
+    int last = 0; for (int i = 0; i < (int)env.size(); ++i) if (env[i] > top * 0.01f) last = i;
+    return (float)(last + 1) * 256.0f / 44100.0f;
+}
+
+/* the GROOVE playing (internal clock, 128 BPM): the left channel and how deep the bass ducked (deepest: 1 = gone) */
+static std::vector<float> grooveRun(int style, std::initializer_list<std::pair<int, float>> set, float *duck = nullptr)
+{
+    BaProcessor proc;
+    proc.setCurrentProgram(0);
+    proc.setValue(ba::G_ON, 1.0f);
+    proc.setValue(ba::G_STYLE, (float)style);
+    for (auto &s : set) proc.setValue(s.first, s.second);
+    proc.prepareToPlay(44100.0, 512);
+    proc.play();
+    juce::AudioBuffer<float> buf(2, 512);
+    juce::MidiBuffer midi;
+    std::vector<float> out;
+    float lo = 0.0f;
+    for (int b = 0; b < 44100 * 4 / 512; ++b) {
+        buf.clear(); proc.processBlock(buf, midi);
+        for (int i = 0; i < 512; ++i) out.push_back(buf.getSample(0, i));
+        if (b > 20) lo = std::max(lo, proc.duckNow.load());
+    }
+    if (duck) *duck = lo;
+    return out;
+}
+static double diffEnergy(const std::vector<float> &a, const std::vector<float> &b)
+{
+    double d = 0.0, e = 0.0;
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i) { d += (a[i] - b[i]) * (a[i] - b[i]); e += a[i] * a[i]; }
+    return d / (e + 1e-12);
+}
+static int crossings(const std::vector<float> &x, size_t from, size_t to)
+{
+    int c = 0;
+    for (size_t i = from + 1; i < to && i < x.size(); ++i) c += (x[i - 1] < 0.0f) != (x[i] < 0.0f);
+    return c;
+}
 static int fails = 0;
 static void check(bool ok, const char *what) { std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what); if (!ok) fails++; }
 
@@ -287,6 +343,27 @@ int main()
         /* the pitch: zero crossings in the first note (C3 + 3 semitones of the pattern's C2 ... ) against an untransposed run */
         std::printf("    a clip's key at the start: first note %d ms, later %d ms, %d notes\n", first, later, (int)lens.size());
         check(first > 0 && first < later + 25 && lens.size() >= 14, "a key held from the DAW's start: no held notes in the first bar");
+    }
+    {
+        /* the GROOVE's knobs do what they say: RELEASE the kick's length (it rang the same before), TUNE its pitch,
+           PUMP how deep the bass ducks, VAR changes the hits, every style has a sound of its own */
+        const float s0 = kickLen(0, 64, 0), s1 = kickLen(0, 64, 127);
+        std::printf("    kick: RELEASE 0 %.2f s, full %.2f s\n", s0, s1);
+        check(s1 > s0 * 3.0f, "GROOVE RELEASE: the kick rings much longer turned up");
+        float d0 = 1.0f, d1 = 1.0f;
+        const auto p0 = grooveRun(0, { { ba::G_PUMP, 0.0f } }, &d0), p1 = grooveRun(0, { { ba::G_PUMP, 127.0f } }, &d1);
+        std::printf("    pump: deepest duck at 0 %.2f, at full %.2f\n", d0, d1);
+        check(d0 < 0.05f && d1 > 0.8f, "GROOVE PUMP: no ducking at 0, deep at full");
+        const auto v0 = grooveRun(0, { { ba::G_VAR, 0.0f } }), v1 = grooveRun(0, { { ba::G_VAR, 127.0f } });
+        std::printf("    var: difference %.3f\n", diffEnergy(v0, v1));
+        check(diffEnergy(v0, v1) > 0.01, "GROOVE VAR: the hits change");
+        const auto t0 = grooveRun(2, { { ba::G_TUNE, 0.0f }, { ba::G_DRUMS, 127.0f } }), t1 = grooveRun(2, { { ba::G_TUNE, 127.0f }, { ba::G_DRUMS, 127.0f } });
+        check(diffEnergy(t0, t1) > 0.01, "GROOVE TUNE: the drums' pitch moves");
+        const auto h = grooveRun(0, { { ba::G_DRUMS, 127.0f } }), te = grooveRun(2, { { ba::G_DRUMS, 127.0f } }),
+                   gp = grooveRun(7, { { ba::G_DRUMS, 127.0f } });
+        std::printf("    styles: house vs techno %.2f, techno vs glitchpop %.2f\n", diffEnergy(h, te), diffEnergy(te, gp));
+        check(diffEnergy(h, te) > 0.3 && diffEnergy(te, gp) > 0.3, "GROOVE STYLE: house, techno and glitchpop sound different");
+        (void)p0; (void)p1;
     }
     {
         /* ear guard: the shrillest setting (noise, cutoff, resonance and drive all the way up) - the part above ~5 kHz
