@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.9
 - GROOVE: every style now has its own kit and feel, kept to kick, clap and hats (short and punchy) - house swings, techno drives with a rumbling distorted kick and metallic hats, DnB rolls a two-step, dubstep goes half-time with a heavy snare, acid adds rimshots, glitchpop and IDM come bitcrushed and broken, EDM hits big
 - GROOVE: the drums now swing (in the styles that do), and every hit lands on its place instead of the start of the audio block
 - GROOVE RELEASE now also sets how long the kick rings (it was always the same length)
