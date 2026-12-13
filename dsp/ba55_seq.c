@@ -226,6 +226,9 @@ static void advance(ba_engine *e)
         return;
     }
     note = st->note + e->transpose;
+#ifdef BA_EXTERNAL_DRUMS
+    note = ba_scale_snap(e->pt, note);   /* (Plugin: die SCALE wird angewendet, wie im Handbuch - nur Töne der Skala) */
+#endif
     note = note < 12 ? 12 : note > 108 ? 108 : note;
     if (e->slide_next && e->seq_note >= 0)
         voice_on(e, note, 1, 1, st);     /* SLIDE: gleitet ohne neuen Anschlag in die Note */

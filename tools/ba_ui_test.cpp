@@ -231,6 +231,35 @@ int main()
         check(r1 > r0 * 3.0, "RESONANCE at full: a peak that screams, not the same as at 0");
     }
     {
+        /* every control must do what the manual says: these three did nothing in a pattern - SCALE (the manual: "the
+           selected scale is automatically applied"), GLIDE (slide time) and EXCITE (overtones of the lows) */
+        auto render = [](int param, float v) {
+            BaProcessor proc;
+            ba_patch p; ba_patch_init(&p); p.bpm = 128;
+            const int notes[8] = { 36, 39, 42, 36, 46, 37, 44, 36 };
+            for (int s = 0; s < 16; ++s) { p.seq[s].note = (uint8_t)notes[s % 8]; p.seq[s].gate = 5; p.seq[s].fl = (uint8_t)(s % 4 == 1 ? BA_SLD : 0); p.seq[s].mod = 64; p.seq[s].pe = 0x01; p.seq[s].prob = 0; }
+            proc.loadPatch(p, 0);
+            proc.setValue(P_WAVE, 0.0f);
+            proc.setValue(param, v);
+            proc.prepareToPlay(48000.0, 512);
+            Head head; head.bpm = 128.0; proc.setPlayHead(&head);
+            run(proc, 10, 512, &head); head.playing = true;
+            std::vector<float> out; juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+            for (int b = 0; b < 48000 * 2 / 512; ++b) { buf.clear(); proc.processBlock(buf, midi); for (int i = 0; i < 512; ++i) out.push_back(buf.getSample(0, i)); head.ppq += 128.0 / 60.0 * 512.0 / 48000.0; }
+            return out;
+        };
+        auto differs = [&](int param, float a, float b) {
+            auto x = render(param, a), y = render(param, b);
+            double d = 0, e = 0; for (size_t i = 0; i < x.size(); ++i) { d += (x[i] - y[i]) * (x[i] - y[i]); e += x[i] * x[i]; }
+            return d / (e + 1e-12);
+        };
+        const double sc = differs(P_SCALE, 0.0f, 1.0f), gl = differs(P_GLIDE, 0.0f, 127.0f), ex = differs(ba::X_EXCITE, 0.0f, 127.0f);
+        std::printf("    SCALE %.3f, GLIDE %.3f, EXCITE %.3f (change in the sound)\n", sc, gl, ex);
+        check(sc > 0.05, "SCALE: the pattern's notes snap to the scale");
+        check(gl > 0.02, "GLIDE: the slides get longer");
+        check(ex > 0.005, "EXCITE: overtones of the lows come in");
+    }
+    {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */
         BaProcessor proc;
         proc.setCurrentProgram(0);
