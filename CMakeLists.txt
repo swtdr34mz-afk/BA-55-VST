@@ -81,7 +81,7 @@ elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
 else()
     set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fno-strict-aliasing;-include;${LXR_HAL}")
 endif()
-set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Toggle.cpp src/LxrGroove.cpp
+set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Toggle.cpp src/Studio.cpp src/LxrGroove.cpp
     dsp/ba55_core.c ${LXR_SOURCES})
 set(BA_DEFS LXR_HOST=1 BA_EXTERNAL_DRUMS=1 _USE_MATH_DEFINES=1)
 

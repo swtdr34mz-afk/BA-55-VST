@@ -28,6 +28,7 @@ struct UiResources {
 };
 
 class Panel;
+class Studio;
 
 /* a control bound to a parameter; a right click opens the host's menu for it (MIDI learn ...) */
 class Control : public juce::Component
@@ -187,6 +188,8 @@ public:
     juce::uint32 blink = 0;
 
     /* (for the tests and the pictures) */
+    void showStudio(bool on);                     /* the STUDIO view over the panel, or the panel again */
+    Studio *getStudio() { return studio.get(); }
     void pressStep(int i, bool right = false);
     void pressShift();
     void turnSelect(int n);
@@ -225,6 +228,7 @@ private:
     std::array<ba_step, 16> clip{};
     bool clipFull = false;
     juce::Image tag;
+    std::unique_ptr<Studio> studio;
 };
 
 } // namespace ba_ui

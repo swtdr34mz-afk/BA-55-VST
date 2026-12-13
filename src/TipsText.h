@@ -42,6 +42,7 @@ static const swtd::TipText kTips[] = {
     { "GROOVE RELEASE", u8"How long the kick rings, and how slowly the bass comes back after it." },
     { "GROOVE TUNE", u8"The drums' pitch: kick, snare, perc and hats." },
     { "GROOVE VAR", u8"Variation: ghost hats, rolls, fills at the end of the second bar." },
+    { "STUDIO", u8"The whole pattern as a piano roll with lanes - for the mouse in a DAW." },
     { "FX", u8"One of 12 effects: a resonant filterbank, movement, space." },
     { "WEIGHT", u8"More low end under the bass: a shelf below ~90 Hz." },
     { "EXCITE", u8"Overtones from the lows, so the bass reads on small speakers too." },

@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- New STUDIO view (STUDIO in the PATCH section): the whole pattern as a piano roll over all 64 steps, lanes for accent, slide, gate, mod, pitch env and chance drawn like automation, the length on the ruler, the GROOVE's drums under it; CLEAR, RANDOM, SHIFT, OCT, DOUBLE
 
 ## 1.0.9
 - GROOVE: every style now has its own kit and feel, kept to kick, clap and hats (short and punchy) - house swings, techno drives with a rumbling distorted kick and metallic hats, DnB rolls a two-step, dubstep goes half-time with a heavy snare, acid adds rimshots, glitchpop and IDM come bitcrushed and broken, EDM hits big
