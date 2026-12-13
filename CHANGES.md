@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->
 
 ## 1.0.5
 - Fixed: a MIDI note held from the DAW's start (a clip that transposes the pattern) played on its own and held every note of the first bar; it now transposes the pattern from the first step
