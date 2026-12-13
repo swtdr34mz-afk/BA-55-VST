@@ -69,7 +69,12 @@ public:
     void setArp(bool on) { arpWanted.store(on ? 1 : 0); }
     void randomize(juce::uint32 seed);           /* RND PATT: the steps 1..LAST new, by the patch's target and amount */
     void previewNote(int note);
-    int grooveHit(int lane, int step) const { return ba_groove_hit(eng.get(), lane, step); }   /* (the STUDIO's drum lanes) */                  /* a note heard (the panel's step entry); off after a short while */
+    int grooveHit(int lane, int step) const { return ba_groove_hit(eng.get(), lane, step); }   /* (the STUDIO's drum lanes) */
+    /* the GROOVE built by hand (in the STUDIO): a hit ('.', 'g', 'x', 'X') on a step; it holds for the style it was
+       built in, saved with the project; reset: the style's own pattern again */
+    void grooveSet(int lane, int step, char c) { ba_groove_user_set(eng.get(), lane, step, c); }
+    bool grooveEdited() const { return ba_groove_user_on(eng.get()) != 0; }
+    void grooveReset() { ba_groove_user_reset(eng.get()); }                  /* a note heard (the panel's step entry); off after a short while */
 
     /* what the panel shows */
     std::atomic<int> stepNow{-1};

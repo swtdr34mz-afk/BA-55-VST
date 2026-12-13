@@ -117,11 +117,47 @@ static int grv_style(const ba_engine *e)
     return s < 0 ? 0 : s >= BA_NSTYLES ? BA_NSTYLES - 1 : s;
 }
 
+/* das Muster, das gerade spielt: das des Styles oder (im Plugin) das selbst gebaute */
+static const style_t *grv_st(const ba_engine *e, style_t *tmp)
+{
+    const style_t *st = &STYLES[grv_style(e)];
+#ifdef BA_EXTERNAL_DRUMS
+    if (e->gu_style == grv_style(e)) {
+        *tmp = *st;
+        tmp->k = e->gu[0]; tmp->s = e->gu[1]; tmp->h = e->gu[2]; tmp->o = e->gu[3]; tmp->p = e->gu[4];
+        return tmp;
+    }
+#else
+    (void)tmp;
+#endif
+    return st;
+}
+#ifdef BA_EXTERNAL_DRUMS
+void ba_groove_user_set(ba_engine *e, int lane, int step, char c)
+{
+    if (lane < 0 || lane > 4) return;
+    if (e->gu_style != grv_style(e)) {
+        const style_t *st = &STYLES[grv_style(e)];
+        const char *l[5] = {st->k, st->s, st->h, st->o, st->p};
+        int i, j;
+        for (i = 0; i < 5; i++) {
+            for (j = 0; j < 32; j++) e->gu[i][j] = l[i][j] ? l[i][j] : '.';
+            e->gu[i][32] = 0;
+        }
+        e->gu_style = grv_style(e);
+    }
+    e->gu[lane][step & 31] = c;
+}
+int ba_groove_user_on(const ba_engine *e) { return e->gu_style == grv_style(e); }
+void ba_groove_user_reset(ba_engine *e) { e->gu_style = -1; }
+#endif
+
 static int lane_char(char c) { return c == 'X' ? 3 : c == 'x' ? 2 : c == 'g' ? 1 : c == 'r' ? 4 : 0; }
 
 int ba_groove_hit(const ba_engine *e, int lane, int step)
 {
-    const style_t *st = &STYLES[grv_style(e)];
+    style_t tmp;
+    const style_t *st = grv_st(e, &tmp);
     const char *l = lane == 0 ? st->k : lane == 1 ? st->s : lane == 2 ? st->h : lane == 3 ? st->o : st->p;
     int v = lane_char(l[step & 31]);
     return v == 4 ? 2 : v;
@@ -222,7 +258,8 @@ void ba_groove_style_info(int style, float *ktune, float *kdec, float *kclick, f
 static int groove_fire_ext(ba_engine *e, int step)
 {
     const ba_groove *g = e->gv;
-    const style_t *st = &STYLES[grv_style(e)];
+    style_t tmp;
+    const style_t *st = grv_st(e, &tmp);
     ba_drums *d = &e->dr;
     float var = (float)g->var / 127.0f;
     int k = lane_char(st->k[step]), s = lane_char(st->s[step]), h = lane_char(st->h[step]);

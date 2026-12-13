@@ -575,6 +575,29 @@ int main()
         const int L = ba_list_index(P_LAST, ba::toCore(P_LAST, proc.value(P_LAST))) + 1;
         std::printf("    studio: length %d\n", L);
         check(L == 32, "STUDIO: the ruler sets the length");
+        /* the GROOVE built by hand: a kick clicked in, saved with the project, RESET: the style's pattern again */
+        auto block = [&proc] { juce::AudioBuffer<float> b(2, 256); juce::MidiBuffer m; proc.processBlock(b, m); };   /* (the knobs reach the engine) */
+        proc.prepareToPlay(44100.0, 256);
+        proc.setValue(ba::G_STYLE, 0.0f); block();
+        check(proc.grooveHit(0, 1) == 0, "STUDIO groove: HOUSE has no kick on step 2");
+        const auto gp = st->groovePoint(0, 1);
+        mouseOn(*st, gp, gp);
+        check(proc.grooveHit(0, 1) > 0 && proc.grooveEdited(), "STUDIO groove: a kick clicked in");
+        check(proc.grooveHit(0, 33 & 31) > 0, "STUDIO groove: the hit plays in both bars shown");
+        {
+            juce::MemoryBlock mb;
+            proc.getStateInformation(mb);
+            BaProcessor p2;
+            p2.setStateInformation(mb.getData(), (int)mb.getSize());
+            check(p2.grooveEdited() && p2.grooveHit(0, 1) > 0 && p2.grooveHit(0, 0) > 0, "STUDIO groove: saved with the project");
+        }
+        proc.setValue(ba::G_STYLE, 2.0f); block();
+        check(!proc.grooveEdited() && proc.grooveHit(0, 1) == 0, "STUDIO groove: another style plays its own pattern");
+        proc.setValue(ba::G_STYLE, 0.0f); block();
+        check(proc.grooveEdited(), "STUDIO groove: back in HOUSE, the built groove is there again");
+        const auto rp = st->grooveResetPoint();
+        mouseOn(*st, rp, rp);
+        check(!proc.grooveEdited() && proc.grooveHit(0, 1) == 0, "STUDIO groove: RESET - the style's pattern again");
         const auto pb = st->buttonPoint(ba_ui::Studio::B_PANEL);
         mouseOn(*st, pb, pb);
         check(!st->isVisible(), "STUDIO: PANEL goes back");

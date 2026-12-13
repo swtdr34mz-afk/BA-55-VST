@@ -219,6 +219,8 @@ typedef struct {
     void (*drum_render)(void *user, float *l, float *r, int n);
     void *drum_user;
     int drum_at;                         /* (Plugin: wo im Block der Schlag liegt, den drum_hit gerade bekommt) */
+    char gu[5][33];                      /* (Plugin: der selbst gebaute Groove - Kick, Clap, Hat, Open, Perc) */
+    int gu_style;                        /* (für welchen Style er gilt; -1: keiner) */
     ba_gtrig gdl[16];                    /* (Plugin: Schläge, die der Swing in den nächsten Block schiebt) */
     int gdln;
     /* (nur im Plugin: WEIGHT hebt die Tiefen des Basses an, EXCITE macht aus ihnen Obertöne, die man auch auf kleinen
@@ -259,6 +261,13 @@ void ba_groove_style_info(int style, float *ktune, float *kdec, float *kclick, f
 #endif   /* die GROOVE-Einstellungen (gehören der Bedienung) */
 int ba_groove_step(const ba_engine *e);  /* 0..31, -1: steht */
 int ba_groove_hit(const ba_engine *e, int lane, int step);
+#ifdef BA_EXTERNAL_DRUMS
+/* (nur im Plugin) den Groove selbst bauen: ein Schlag ('.', 'g', 'x', 'X') auf einen Step - beim ersten Mal wird das
+ * Muster des Styles kopiert; er gilt für den Style, in dem er gebaut wurde; reset: wieder das Muster des Styles */
+void ba_groove_user_set(ba_engine *e, int lane, int step, char c);
+int ba_groove_user_on(const ba_engine *e);
+void ba_groove_user_reset(ba_engine *e);
+#endif
 void ba_render(ba_engine *e, float *l, float *r, int n);   /* n <= 256 */
 void ba_fx_memory(ba_engine *e, float *rv);   /* BA_RV_FLOATS floats für den Reverb (oder 0: ohne Reverb) */
 float ba_band_level(const ba_engine *e, int band);   /* für die Anzeige: was im Band gerade klingt, 0..1 */
