@@ -68,7 +68,8 @@ public:
     void pause();
     void setArp(bool on) { arpWanted.store(on ? 1 : 0); }
     void randomize(juce::uint32 seed);           /* RND PATT: the steps 1..LAST new, by the patch's target and amount */
-    void previewNote(int note);                  /* a note heard (the panel's step entry); off after a short while */
+    void previewNote(int note);
+    int grooveHit(int lane, int step) const { return ba_groove_hit(eng.get(), lane, step); }   /* (the STUDIO's drum lanes) */                  /* a note heard (the panel's step entry); off after a short while */
 
     /* what the panel shows */
     std::atomic<int> stepNow{-1};
