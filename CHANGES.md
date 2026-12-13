@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.4
 - Smoother filter knobs (two smoothing stages, so DAW automation and the knob's steps glide without stairs) <!-- no-announce -->
 
 ## 1.0.3
