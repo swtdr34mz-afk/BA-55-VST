@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.15
 - Windows: the download is the VST3 plugin only, no separate standalone app any more <!-- no-announce -->
 
 ## 1.0.14
