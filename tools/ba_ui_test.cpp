@@ -206,6 +206,31 @@ int main()
         check(worst < 3.0, "the DAW loops: the GROOVE stays on the beat, every pass");
     }
     {
+        /* the reported case: no scream - the filter's saturation flattened every resonance peak (RESONANCE at 0 and at
+           full sounded the same); full resonance must bring a clear peak (far more energy above 1 kHz) */
+        auto bright = [](float res) {
+            BaProcessor proc;
+            ba_patch p; ba_patch_init(&p); p.bpm = 128;
+            for (int s = 0; s < 16; ++s) { p.seq[s].note = 36; p.seq[s].gate = 5; p.seq[s].fl = 0; p.seq[s].mod = 64; p.seq[s].pe = 0x01; p.seq[s].prob = 0; }
+            proc.loadPatch(p, 0);
+            proc.setValue(P_WAVE, 1.0f); proc.setValue(P_RESON, res); proc.setValue(P_CUTOFF, 45.0f); proc.setValue(P_FDEPTH, 85.0f);
+            proc.prepareToPlay(48000.0, 512);
+            Head head; head.bpm = 128.0; proc.setPlayHead(&head);
+            run(proc, 10, 512, &head); head.playing = true;
+            juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+            double hi = 0.0, all = 0.0; float x1 = 0.0f;
+            for (int b = 0; b < 48000 * 2 / 512; ++b) {
+                buf.clear(); proc.processBlock(buf, midi);
+                for (int i = 0; i < 512; ++i) { const float x = buf.getSample(0, i), d = x - x1; x1 = x; hi += (double)d * d; all += (double)x * x; }
+                head.ppq += 128.0 / 60.0 * 512.0 / 48000.0;
+            }
+            return hi / juce::jmax(1e-12, all);
+        };
+        const double r0 = bright(0.0f), r1 = bright(127.0f);
+        std::printf("    resonance: highs at 0 %.4f, at full %.4f\n", r0, r1);
+        check(r1 > r0 * 3.0, "RESONANCE at full: a peak that screams, not the same as at 0");
+    }
+    {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */
         BaProcessor proc;
         proc.setCurrentProgram(0);
