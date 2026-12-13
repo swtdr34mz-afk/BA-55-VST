@@ -85,6 +85,24 @@ static void mouseOn(juce::Component &c, juce::Point<float> a, juce::Point<float>
     if (b != a) c.mouseDrag(ev(b, true));
     c.mouseUp(ev(b, b != a));
 }
+
+/* one drum lane of the LXR kit alone (a style, HATS at its default): its loudest 10 ms (RMS) */
+static float laneLevel(int style, int lane)
+{
+    static ba_engine eng {};
+    ba_groove g; ba_groove_init(&g);
+    g.style = (uint8_t)style;
+    LxrGroove lx; lx.attach(&eng, &g);
+    float l[256], r[256], warm[256];
+    LxrGroove::render(&lx, warm, warm, 256);     /* (the style's kit in) */
+    LxrGroove::hit(&lx, lane, 1.0f, 0);
+    double best = 0.0, acc = 0.0; int n = 0;
+    for (int b = 0; b < 44100 / 256; ++b) {
+        LxrGroove::render(&lx, l, r, 256);
+        for (int i = 0; i < 256; ++i) { acc += (double)l[i] * l[i]; if (++n == 441) { best = std::max(best, std::sqrt(acc / 441.0)); acc = 0.0; n = 0; } }
+    }
+    return (float)best;
+}
 static int fails = 0;
 static void check(bool ok, const char *what) { std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what); if (!ok) fails++; }
 
@@ -379,6 +397,16 @@ int main()
         std::printf("    styles: house vs techno %.2f, techno vs glitchpop %.2f\n", diffEnergy(h, te), diffEnergy(te, gp));
         check(diffEnergy(h, te) > 0.3 && diffEnergy(te, gp) > 0.3, "GROOVE STYLE: house, techno and glitchpop sound different");
         (void)p0; (void)p1;
+    }
+    {
+        /* every GROOVE style's hats can be heard (they were silent in most styles: a noise wave on the hat voice) */
+        bool ok = true;
+        for (int s = 0; s < BA_NSTYLES; ++s) {
+            const float h = laneLevel(s, 2), o = laneLevel(s, 3), k = laneLevel(s, 0);
+            std::printf("    %-10s kick %.3f hat %.3f open %.3f\n", BA_STYLE_NAME[s], k, h, o);
+            ok = ok && h > k * 0.12f && o > k * 0.18f;
+        }
+        check(ok, "GROOVE: the hats sound in every style");
     }
     {
         /* ear guard: the shrillest setting (noise, cutoff, resonance and drive all the way up) - the part above ~5 kHz

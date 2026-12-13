@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- GROOVE: the hats were silent in most styles (house, tech house, trance, acid, DnB, dubstep, EDM) - now they play everywhere, EDM gets closed hats on the beats
+- GROOVE: DUBSTEP rebuilt as a classic half-time groove (kick on 1, a big clean snare on 3, straight hats), IDM as a chopped breakbeat with snare ratchets and stuttering hats
 
 ## 1.0.10
 - New STUDIO view (STUDIO in the PATCH section): the whole pattern as a piano roll over all 64 steps, lanes for accent, slide, gate, mod, pitch env and chance drawn like automation, the length on the ruler, the GROOVE's drums under it; CLEAR, RANDOM, SHIFT, OCT, DOUBLE
