@@ -151,20 +151,19 @@ void Studio::paint(juce::Graphics &g)
         auto row = juce::Rectangle<float>(GX, ROLL_Y + (float)r * ROW_H, GR - GX, ROW_H);
         g.setColour(black(n) ? juce::Colour(0xff0e0f13) : juce::Colour(0xff15171c));
         g.fillRect(row);
-        auto key = juce::Rectangle<float>(40.0f, row.getY(), GX - 46.0f, ROW_H).reduced(0.0f, 0.5f);
-        g.setColour(black(n) ? juce::Colour(0xff1d2027) : juce::Colour(0xffc9ccd1));
+        auto key = juce::Rectangle<float>(40.0f, row.getY(), GX - 46.0f, ROW_H);
+        g.setColour(juce::Colour(0xffc9ccd1));                    /* (a keyboard: white keys, the black ones on top) */
         g.fillRect(key);
+        if (black(n)) { g.setColour(juce::Colour(0xff17191e)); g.fillRect(key.withWidth(key.getWidth() * 0.62f).reduced(0.0f, 0.5f)); }
+        else if (n % 12 == 0 || n % 12 == 5) { g.setColour(juce::Colour(0xff8d9198)); g.drawHorizontalLine((int)key.getBottom() - 1, key.getX(), key.getRight()); }
         if (n % 12 == 0) {
-            g.setColour(black(n) ? TXT : juce::Colour(0xff15171c));
+            g.setColour(juce::Colour(0xff15171c));
             g.setFont(font(12.0f));
             g.drawText(noteName(n), key.reduced(6.0f, 0.0f), juce::Justification::centredRight);
             g.setColour(LINE2);
             g.drawHorizontalLine((int)row.getBottom(), GX, GR);
         }
     }
-    g.setFont(font(12.0f));
-    g.setColour(DIM);
-    g.drawText("WHEEL", juce::Rectangle<float>(0.0f, ROLL_Y, 40.0f, 20.0f), juce::Justification::centred);
     /* the columns: beats, bars, the end, the play head */
     for (int i = 0; i <= BA_STEPS; ++i) {
         g.setColour(i % 16 == 0 ? LINE2.brighter(0.3f) : i % 4 == 0 ? LINE2 : LINE);
@@ -181,7 +180,7 @@ void Studio::paint(juce::Graphics &g)
         const auto &s = pt.seq[i];
         if (!s.gate || s.note < low || s.note >= low + ROWS) continue;
         const auto c = rollPoint(i, s.note);
-        const float w = s.gate >= 10 ? CW : std::max(4.0f, CW * (float)s.gate / 10.0f - 1.0f);
+        const float w = s.gate >= 10 ? CW : std::max(CW * 0.5f, CW * (float)s.gate / 10.0f - 1.0f);   /* (short gates still easy to hit) */
         auto r = juce::Rectangle<float>(stepX(i) + 1.0f, c.y - ROW_H * 0.5f + 1.0f, w, ROW_H - 2.0f);
         const float a = i < L ? 1.0f : 0.3f;
         const juce::Colour col = (s.fl & BA_ACC) ? AMB : CY;

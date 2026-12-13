@@ -8,6 +8,7 @@
  *   ba_ui_test                                                                                                   */
 #include "../src/PluginEditor.h"
 #include "../src/WindowSize.h"
+#include "../src/Studio.h"
 #include <cstdlib>
 #include <memory>
 #include <vector>
@@ -69,6 +70,20 @@ static int crossings(const std::vector<float> &x, size_t from, size_t to)
     int c = 0;
     for (size_t i = from + 1; i < to && i < x.size(); ++i) c += (x[i - 1] < 0.0f) != (x[i] < 0.0f);
     return c;
+}
+
+/* a mouse click (or a drag from a to b) on a component, as the user would */
+static void mouseOn(juce::Component &c, juce::Point<float> a, juce::Point<float> b, juce::ModifierKeys mods = {})
+{
+    auto src = juce::Desktop::getInstance().getMainMouseSource();
+    const auto t = juce::Time::getCurrentTime();
+    auto ev = [&](juce::Point<float> p, bool dragged) {
+        return juce::MouseEvent(src, p, mods.withFlags(juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                &c, &c, t, a, t, 1, dragged);
+    };
+    c.mouseDown(ev(a, false));
+    if (b != a) c.mouseDrag(ev(b, true));
+    c.mouseUp(ev(b, b != a));
 }
 static int fails = 0;
 static void check(bool ok, const char *what) { std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what); if (!ok) fails++; }
@@ -503,6 +518,38 @@ int main()
         }
         std::printf("    screaming, every FX, 96 kHz: peak %.3f\n", worst);
         check(worst <= 0.7081f && !bad, "a screaming patch: never above -3 dBFS, finite");
+    }
+    {
+        /* the STUDIO: a note clicked in and out, drawn across steps, an accent lane, the length on the ruler */
+        BaProcessor proc;
+        BaEditor ed(proc);
+        auto &pn = ed.getPanel();
+        pn.showStudio(true);
+        auto *st = pn.getStudio();
+        check(st != nullptr && st->isVisible(), "STUDIO: opens over the panel");
+        auto &seq = proc.patch().seq;
+        for (auto &s : seq) s.gate = 0;
+        const auto p = st->rollPoint(3, 45);
+        mouseOn(*st, p, p);
+        check(seq[3].gate > 0 && seq[3].note == 45, "STUDIO: a click puts a note in");
+        mouseOn(*st, p, p);
+        check(seq[3].gate == 0, "STUDIO: a click on it takes it out");
+        mouseOn(*st, st->rollPoint(4, 48), st->rollPoint(7, 48));
+        check(seq[4].gate && seq[5].gate && seq[6].gate && seq[7].gate && seq[6].note == 48, "STUDIO: drawn across, every step gets the note");
+        mouseOn(*st, st->rollPoint(5, 48), st->rollPoint(5, 51));
+        check(seq[5].note == 51 && seq[5].gate, "STUDIO: a note dragged up: its pitch");
+        seq[4].fl = 0; seq[5].fl = 0;
+        mouseOn(*st, st->lanePoint(ba_ui::Studio::L_ACC, 4, 0.5f), st->lanePoint(ba_ui::Studio::L_ACC, 5, 0.5f));
+        check((seq[4].fl & BA_ACC) && (seq[5].fl & BA_ACC), "STUDIO: the accent lane drawn over two steps");
+        mouseOn(*st, st->lanePoint(ba_ui::Studio::L_GATE, 6, 1.0f), st->lanePoint(ba_ui::Studio::L_GATE, 6, 1.0f));
+        check(seq[6].gate == 10, "STUDIO: GATE at the top: tied");
+        mouseOn(*st, { 150.0f + 31.6f * (1450.0f / 64.0f), 96.0f }, { 150.0f + 31.6f * (1450.0f / 64.0f), 96.0f });
+        const int L = ba_list_index(P_LAST, ba::toCore(P_LAST, proc.value(P_LAST))) + 1;
+        std::printf("    studio: length %d\n", L);
+        check(L == 32, "STUDIO: the ruler sets the length");
+        const auto pb = st->buttonPoint(ba_ui::Studio::B_PANEL);
+        mouseOn(*st, pb, pb);
+        check(!st->isVisible(), "STUDIO: PANEL goes back");
     }
     {
         /* the panel: SHIFT + ACC, a step gets an accent; a step chosen and BACK/NOTE turned changes its note */
