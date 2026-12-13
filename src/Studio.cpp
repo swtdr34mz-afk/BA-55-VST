@@ -26,6 +26,7 @@ juce::Rectangle<float> btnR(int b)
     return { 430.0f + (float)b * 122.0f, 18.0f, 112.0f, 46.0f };
 }
 juce::Rectangle<float> laneR(int l) { return { GX, LANE_Y + (float)l * (LANE_H + LANE_GAP), GR - GX, LANE_H }; }
+juce::Rectangle<float> resetR() { return { GR - 170.0f, GROOVE_Y - 1.0f, 170.0f, 24.0f }; }
 juce::Rectangle<float> grooveR(int d) { return { GX, GROOVE_Y + 26.0f + (float)d * GROW_H, GR - GX, GROW_H - 4.0f }; }
 float stepX(int i) { return GX + (float)i * CW; }
 bool black(int n) { const int k = n % 12; return k == 1 || k == 3 || k == 6 || k == 8 || k == 10; }
@@ -62,6 +63,8 @@ juce::Point<float> Studio::lanePoint(int lane, int step, float v) const
     return { stepX(step) + CW * 0.5f, r.getBottom() - 3.0f - v * (r.getHeight() - 6.0f) };
 }
 juce::Point<float> Studio::buttonPoint(int b) const { return btnR(b).getCentre(); }
+juce::Point<float> Studio::groovePoint(int d, int step) const { return { stepX(step) + CW * 0.5f, grooveR(d).getCentreY() }; }
+juce::Point<float> Studio::grooveResetPoint() const { return resetR().getCentre(); }
 
 /* the roll shows the pattern: its lowest note, down to a C */
 void Studio::fitRoll()
@@ -255,8 +258,18 @@ void Studio::paint(juce::Graphics &g)
     g.setFont(font(15.0f));
     g.drawText("GROOVE", juce::Rectangle<float>(40.0f, GROOVE_Y, GX - 52.0f, 22.0f), juce::Justification::centredRight);
     g.setColour(gOn ? CY : DIM);
-    g.drawText(juce::String(BA_STYLE_NAME[style]) + (gOn ? "" : "   (off - ON in the GROOVE section of the panel)"),
-               juce::Rectangle<float>(GX + 4.0f, GROOVE_Y, 700.0f, 22.0f), juce::Justification::centredLeft);
+    const bool edited = proc.grooveEdited();
+    g.drawText(juce::String(BA_STYLE_NAME[style]) + (edited ? "  - BUILT BY HAND" : "") + (gOn ? "" : "   (off - ON in the GROOVE section of the panel)"),
+               juce::Rectangle<float>(GX + 4.0f, GROOVE_Y, 900.0f, 22.0f), juce::Justification::centredLeft);
+    if (edited) {   /* RESET: the style's own pattern again */
+        auto r = resetR();
+        g.setColour(pressed == 100 ? CY.withAlpha(0.35f) : PANEL_BG);
+        g.fillRoundedRectangle(r, 4.0f);
+        g.setColour(CY);
+        g.drawRoundedRectangle(r.reduced(0.5f), 4.0f, 1.2f);
+        g.setFont(font(13.0f));
+        g.drawText("RESET GROOVE", r, juce::Justification::centred);
+    }
     const int gNow = proc.grooveStep.load();
     for (int d = 0; d < 5; ++d) {
         auto r = grooveR(d);
@@ -265,6 +278,10 @@ void Studio::paint(juce::Graphics &g)
         g.setColour(DIM);
         g.setFont(font(13.0f));
         g.drawText(DRUM[d], juce::Rectangle<float>(20.0f, r.getY(), GX - 32.0f, r.getHeight()), juce::Justification::centredRight);
+        for (int i = 0; i <= BA_STEPS; ++i) {
+            g.setColour(i % 4 == 0 ? LINE2 : LINE);
+            g.drawVerticalLine((int)stepX(i), r.getY(), r.getBottom());
+        }
         for (int i = 0; i < BA_STEPS; ++i) {
             const int v = proc.grooveHit(d, i & 31);
             if (!v) continue;
@@ -280,7 +297,7 @@ void Studio::paint(juce::Graphics &g)
     g.setFont(font(13.5f));
     g.drawFittedText("Roll: click a note in, click it again: off - drag sideways: draw, drag a note up/down: its pitch - right click: accent, "
                      "Shift-click: slide - mouse wheel: octaves. Lanes: draw over the steps (GATE all the way down: the step off, "
-                     "100 %: tied to the next). Ruler: drag the cyan mark - the length. SPACE: play / stop, ESC: the panel.",
+                     "100 %: tied to the next). Groove: click a hit in or out, Shift: accent, right click: ghost. Ruler: drag the cyan mark - the length. SPACE: play / stop, ESC: the panel.",
                      juce::Rectangle<float>(GX, (float)Panel::H - 52.0f, GR - GX, 44.0f).toNearestInt(), juce::Justification::centredLeft, 2);
 }
 
@@ -293,7 +310,18 @@ void Studio::mouseDown(const juce::MouseEvent &e)
     drag = D_NONE;
     for (int b = 0; b < NB; ++b)
         if (btnR(b).contains(p)) { drag = D_BUTTON; pressed = b; repaint(); return; }
+    if (proc.grooveEdited() && resetR().contains(p)) { drag = D_BUTTON; pressed = 100; repaint(); return; }
     if (p.x < GX || p.x >= GR) return;
+    for (int d = 0; d < 5; ++d)
+        if (grooveR(d).expanded(0.0f, 2.0f).contains(p)) {   /* a drum lane: a hit in or out */
+            const int i = stepAt(p.x), v = proc.grooveHit(d, i & 31);
+            grooveSet = e.mods.isPopupMenu() ? (v == 1 ? '.' : 'g') : e.mods.isShiftDown() ? (v == 3 ? '.' : 'X') : (v ? '.' : 'x');
+            drag = D_GROOVE;
+            dragLane = d;
+            lastPaint = -1;
+            mouseDrag(e);
+            return;
+        }
     if (p.y >= RULER_Y && p.y < RULER_Y + RULER_H) {   /* LAST */
         drag = D_LAST;
         mouseDrag(e);
@@ -356,6 +384,13 @@ void Studio::mouseDrag(const juce::MouseEvent &e)
         lastPaint = i;
         break;
     }
+    case D_GROOVE: {
+        const int i = stepAt(p.x);
+        const int a = lastPaint < 0 ? i : std::min(lastPaint, i), b = lastPaint < 0 ? i : std::max(lastPaint, i);
+        for (int k = a; k <= b; ++k) proc.grooveSet(dragLane, k & 31, grooveSet);
+        lastPaint = i;
+        break;
+    }
     case D_LANE: {
         auto r = laneR(dragLane);
         const int i = stepAt(p.x);
@@ -374,7 +409,8 @@ void Studio::mouseDrag(const juce::MouseEvent &e)
 void Studio::mouseUp(const juce::MouseEvent &e)
 {
     if (drag == D_MOVE && !moved) proc.patch().seq[dragStep].gate = 0;   /* (clicked on its note: off) */
-    if (drag == D_BUTTON && pressed >= 0 && btnR(pressed).contains(e.position)) button(pressed);
+    if (drag == D_BUTTON && pressed == 100 && resetR().contains(e.position)) proc.grooveReset();
+    else if (drag == D_BUTTON && pressed >= 0 && pressed < NB && btnR(pressed).contains(e.position)) button(pressed);
     pressed = -1;
     drag = D_NONE;
     repaint();
@@ -432,7 +468,7 @@ void Studio::timerCallback()
 {
     /* only when something moved: the play head, the groove's step, the knobs behind it (LAST, the style) */
     const int gs = proc.grooveStep.load(), now = proc.running.load() ? proc.stepNow.load() : -1;
-    const int look = len() * 64 + juce::roundToInt(proc.value(ba::G_STYLE)) * 2 + (proc.value(ba::G_ON) > 0.5f ? 1 : 0);
+    const int look = len() * 64 + juce::roundToInt(proc.value(ba::G_STYLE)) * 2 + (proc.value(ba::G_ON) > 0.5f ? 1 : 0) + (proc.grooveEdited() ? 100000 : 0);
     if (now != shown || gs != lastGroove || look != seen) repaint();
     shown = now;
     lastGroove = gs;

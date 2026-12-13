@@ -6,7 +6,8 @@
  *  - lanes under it, drawn like automation: ACCENT, SLIDE, GATE (100 % ties into the next step), MOD (to the cutoff),
  *    PITCH ENV depth, CHANCE
  *  - the ruler: drag the cyan mark - the pattern's length (LAST)
- *  - the GROOVE's drums of the style, under it all, flashing as they play
+ *  - the GROOVE's drums under it all, flashing as they play - click a hit in or out (Shift: an accent, right click: a
+ *    ghost), drag to draw; RESET: the style's own pattern again (the built one is saved with the project)
  *  - on top: CLEAR, RANDOM, SHIFT (the whole pattern a step earlier or later), OCT -/+, DOUBLE (the length twice, the
  *    steps copied); PANEL (or ESC) goes back */
 #pragma once
@@ -30,16 +31,19 @@ public:
     juce::Point<float> rollPoint(int step, int note) const;
     juce::Point<float> lanePoint(int lane, int step, float value) const;   /* value 0 (bottom) .. 1 (top) */
     juce::Point<float> buttonPoint(int b) const;
+    juce::Point<float> groovePoint(int drum, int step) const;
+    juce::Point<float> grooveResetPoint() const;
     enum { L_ACC, L_SLD, L_GATE, L_MOD, L_PENV, L_PROB, NLANES };
     enum { B_CLEAR, B_RANDOM, B_LEFT, B_RIGHT, B_OCTDN, B_OCTUP, B_DOUBLE, B_PANEL, NB };
 
 private:
     BaProcessor &proc;
     int low = 36;                            /* the roll's lowest note */
-    enum Drag { D_NONE, D_DRAW, D_MOVE, D_LANE, D_LAST, D_BUTTON };
+    enum Drag { D_NONE, D_DRAW, D_MOVE, D_LANE, D_LAST, D_BUTTON, D_GROOVE };
     Drag drag = D_NONE;
     int dragStep = -1, dragLane = -1, dragNote = -1, lastPaint = -1;
-    float laneSet = 0.0f;                     /* (a toggle lane: the value drawn) */
+    float laneSet = 0.0f;
+    char grooveSet = '.';                     /* (a drum lane: the hit drawn) */                     /* (a toggle lane: the value drawn) */
     bool moved = false;
     juce::Point<float> downAt;
     int pressed = -1, shown = -2;

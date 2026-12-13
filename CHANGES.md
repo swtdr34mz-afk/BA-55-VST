@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Build the GROOVE yourself: in the STUDIO view, click drum hits in or out (Shift: accent, right click: ghost), drag to draw; it is saved with the project, RESET GROOVE brings the style's pattern back
 
 ## 1.0.11
 - GROOVE: the hats were silent in most styles (house, tech house, trance, acid, DnB, dubstep, EDM) - now they play everywhere, EDM gets closed hats on the beats

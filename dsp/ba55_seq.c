@@ -11,6 +11,9 @@ void ba_init(ba_engine *e, float sr, ba_patch *pt)
         z[i] = 0;
     e->sr = sr;
     e->pt = pt;
+#ifdef BA_EXTERNAL_DRUMS
+    e->gu_style = -1;   /* (kein selbst gebauter Groove) */
+#endif
     e->note = -1;
     e->seq_note = -1;
     e->cur = -1;

@@ -404,6 +404,12 @@ void BaProcessor::getStateInformation(juce::MemoryBlock &destData)
     xml->setAttribute("name", patchName());
     xml->setAttribute("program", program.load());
     if (uiScale.load() > 0.0f) xml->setAttribute("uiScale", (double)uiScale.load());
+    if (eng->gu_style >= 0) {   /* the GROOVE built by hand: its style and the five lanes */
+        juce::String g;
+        for (auto &l : eng->gu) g << juce::String(l, 32);
+        xml->setAttribute("grooveStyle", eng->gu_style);
+        xml->setAttribute("groove", g);
+    }
     copyXmlToBinary(*xml, destData);
 }
 
@@ -418,7 +424,22 @@ void BaProcessor::setStateInformation(const void *data, int sizeInBytes)
     setPatchName(xml->getStringAttribute("name"));
     program.store(juce::jlimit(0, BA_NPRESETS - 1, xml->getIntAttribute("program", 0)));
     uiScale.store((float)xml->getDoubleAttribute("uiScale", 0.0));
-    for (auto *a : { "seq", "name", "program", "uiScale" }) xml->removeAttribute(a);
+    {
+        const auto g = xml->getStringAttribute("groove");
+        const int gs = xml->getIntAttribute("grooveStyle", -1);
+        if (g.length() == 5 * 32 && gs >= 0 && gs < BA_NSTYLES) {
+            for (int l = 0; l < 5; ++l) {
+                for (int i = 0; i < 32; ++i) {
+                    const auto c = (char)g[l * 32 + i];
+                    eng->gu[l][i] = (c == 'g' || c == 'x' || c == 'X' || c == 'r') ? c : '.';
+                }
+                eng->gu[l][32] = 0;
+            }
+            eng->gu_style = gs;
+        } else
+            eng->gu_style = -1;
+    }
+    for (auto *a : { "seq", "name", "program", "uiScale", "groove", "grooveStyle" }) xml->removeAttribute(a);
     apvts.replaceState(juce::ValueTree::fromXml(*xml));
 }
 
