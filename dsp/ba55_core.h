@@ -222,7 +222,7 @@ typedef struct {
        Lautsprechern hört; 0..1) */
     float weight, excite, wt_lp, ex_lo1, ex_lo2, ex_hp, ex_hpx, ex_lp, wt_g, ex_g1, ex_g2, ex_hpc;
     float host_bpm;              /* (Plugin: das Tempo des Hosts, genau - statt es aus den Pulsen zu schätzen) */
-    float s_cut, s_res, s_drv;   /* (Plugin: CUTOFF, RESONANCE, DRIVE gleiten statt zu springen) */
+    float s_cut, s_res, s_drv, s1_cut, s1_res, s1_drv;   /* (s1_: die erste von zwei Glättungsstufen) */   /* (Plugin: CUTOFF, RESONANCE, DRIVE gleiten statt zu springen) */
     int s_on;
 #endif
     uint32_t kick_count;

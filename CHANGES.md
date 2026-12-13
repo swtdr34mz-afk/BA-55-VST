@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Smoother filter knobs (two smoothing stages, so DAW automation and the knob's steps glide without stairs) <!-- no-announce -->
 
 ## 1.0.3
 - Fixed: when the DAW loops, the GROOVE stuttered at the loop point and then ran a sixteenth late; it now stays on the beat

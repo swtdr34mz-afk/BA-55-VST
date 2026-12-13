@@ -207,14 +207,17 @@ static void voice_render(ba_engine *e, float *out, int n)
 #ifdef BA_EXTERNAL_DRUMS
         /* (Plugin: die Regler kommen in Stufen - sie gleiten in ~8 ms, kein Zipper, kein Knistern) */
         if (!e->s_on) {
-            e->s_cut = e->u_cut;
-            e->s_res = e->u_res;
-            e->s_drv = e->u_drive;
+            e->s_cut = e->s1_cut = e->u_cut;
+            e->s_res = e->s1_res = e->u_res;
+            e->s_drv = e->s1_drv = e->u_drive;
             e->s_on = 1;
         }
-        e->s_cut += (e->u_cut - e->s_cut) * 0.0028f * (float)c;
-        e->s_res += (e->u_res - e->s_res) * 0.0028f * (float)c;
-        e->s_drv += (e->u_drive - e->s_drv) * 0.0028f * (float)c;
+        {   /* zwei Stufen à 12 ms: auch Automation in großen Blöcken gleitet, keine Treppen */
+            float k = 1.0f - ba_expf(-(float)c / (0.012f * e->sr));
+            e->s1_cut += (e->u_cut - e->s1_cut) * k;  e->s_cut += (e->s1_cut - e->s_cut) * k;
+            e->s1_res += (e->u_res - e->s1_res) * k;  e->s_res += (e->s1_res - e->s_res) * k;
+            e->s1_drv += (e->u_drive - e->s1_drv) * k; e->s_drv += (e->s1_drv - e->s_drv) * k;
+        }
         drv = e->s_drv;
 #endif
         /* Glide / Slide und PITCH ENV, einmal pro Stück */
