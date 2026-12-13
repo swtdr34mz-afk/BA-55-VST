@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (BA-55) */
 #include "PluginProcessor.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -204,6 +205,8 @@ void BaProcessor::renderTo(int64_t upto)
             if (startAtTick) {                   /* (the start goes with the first tick: no step on the own clock before it) */
                 ba_play(eng.get(), 1);
                 startAtTick = false;
+                if (!keys.empty())               /* a key held (a clip's note, there with the start): it transposes */
+                    ba_note_on(eng.get(), keys.back(), 100);
             }
             ba_midi_clock(eng.get());
             ++ti;
@@ -319,14 +322,22 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         const int64_t t = at(m.samplePosition);
         if (t > lastAt) { renderTo(t); lastAt = t; }
         if (msg.isNoteOn()) {
-            ba_note_on(e, msg.getNoteNumber(), msg.getVelocity());
-            lastMidiNote.store(msg.getNoteNumber());
+            const int k = msg.getNoteNumber();
+            keys.erase(std::remove(keys.begin(), keys.end(), k), keys.end());
+            if (keys.size() < 16) keys.push_back(k);
+            /* the host is starting the pattern (it starts with the next clock tick): the key waits for the start and
+               transposes it, instead of playing on its own and holding over the first bar */
+            if (!startAtTick)
+                ba_note_on(e, k, msg.getVelocity());
+            lastMidiNote.store(k);
             midiNoteCount.fetch_add(1);
         } else if (msg.isNoteOff()) {
+            keys.erase(std::remove(keys.begin(), keys.end(), msg.getNoteNumber()), keys.end());
             ba_note_off(e, msg.getNoteNumber());
         } else if (msg.isPitchWheel()) {
             ba_bend(e, msg.getPitchWheelValue());
         } else if (msg.isAllNotesOff() || msg.isAllSoundOff()) {
+            keys.clear();
             ba_all_off(e);
         }
     }

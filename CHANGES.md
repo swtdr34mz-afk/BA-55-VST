@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fixed: a MIDI note held from the DAW's start (a clip that transposes the pattern) played on its own and held every note of the first bar; it now transposes the pattern from the first step
 
 ## 1.0.4
 - Smoother filter knobs (two smoothing stages, so DAW automation and the knob's steps glide without stairs) <!-- no-announce -->
