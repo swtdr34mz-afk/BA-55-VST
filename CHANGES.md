@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.8
 - SCALE is applied to the pattern (only notes of the scale play, as in the manual)
 - GLIDE also sets the slide time of the sequencer's slides (all the way left: the box's fixed time)
 - EXCITE really adds the overtones of the lows (before, it did almost nothing)
