@@ -978,14 +978,14 @@ void Panel::build()
     };
     auto eb = [&](float x, const char *label) {
         auto *p = pad({ x, EY + 192.0f }, 30.0f, 12.0f);
-        print(label, { x, EY + 228.0f }, 14.0f, 62.0f);
+        print(label, { x, EY + 228.0f }, 14.0f, 54.0f);
         p->lit = [] { return 0.0f; };
         p->setName(label);
         return p;
     };
-    eb(60, "<")->onPress = [this](const juce::MouseEvent &) { int n = proc.getNumPrograms(); proc.setCurrentProgram((proc.getCurrentProgram() + n - 1) % n); selected = -1; };
-    eb(124, ">")->onPress = [this](const juce::MouseEvent &) { proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); selected = -1; };
-    eb(188, "SAVE")->onPress = [this](const juce::MouseEvent &) {
+    eb(50, "<")->onPress = [this](const juce::MouseEvent &) { int n = proc.getNumPrograms(); proc.setCurrentProgram((proc.getCurrentProgram() + n - 1) % n); selected = -1; };
+    eb(104, ">")->onPress = [this](const juce::MouseEvent &) { proc.setCurrentProgram((proc.getCurrentProgram() + 1) % proc.getNumPrograms()); selected = -1; };
+    eb(158, "SAVE")->onPress = [this](const juce::MouseEvent &) {
         auto chooser = std::make_shared<juce::FileChooser>("Save the patch", BaProcessor::patchFolder().getChildFile(proc.patchName() + ".ba55"), "*.ba55");
         chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
                              [this, chooser](const juce::FileChooser &fc) {
@@ -995,7 +995,7 @@ void Panel::build()
                                  message(proc.savePatchFile(f.withFileExtension("ba55")) ? "SAVED " + proc.patchName() : "COULD NOT SAVE");
                              });
     };
-    eb(252, "LOAD")->onPress = [this](const juce::MouseEvent &) {
+    eb(212, "LOAD")->onPress = [this](const juce::MouseEvent &) {
         auto chooser = std::make_shared<juce::FileChooser>("Load a patch", BaProcessor::patchFolder(), "*.ba55");
         chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, chooser](const juce::FileChooser &fc) {
             auto f = fc.getResult();
@@ -1003,14 +1003,23 @@ void Panel::build()
             message(proc.loadPatchFile(f) ? "LOADED " + proc.patchName() : "NOT A BA-55 PATCH");
         });
     };
-    eb(316, "INIT")->onPress = [this](const juce::MouseEvent &) {
+    eb(266, "INIT")->onPress = [this](const juce::MouseEvent &) {
         ba_patch p;
         ba_patch_init(&p);
         proc.loadPatch(p, proc.getCurrentProgram());
         proc.setPatchName("INIT");
         message("INIT: AN EMPTY PATCH", "INI");
     };
-    eb(380, "STUDIO")->onPress = [this](const juce::MouseEvent &) { showStudio(true); };
+    {   /* SEQ: lit - the sequencer runs with the DAW; dark - only MIDI notes play the voice */
+        auto *sq = eb(320, "SEQ");
+        sq->lit = [this] { return proc.value(ba::X_SEQ) > 0.5f ? 1.0f : 0.0f; };
+        sq->onPress = [this](const juce::MouseEvent &) {
+            const bool on = proc.value(ba::X_SEQ) < 0.5f;
+            proc.setValue(ba::X_SEQ, on ? 1.0f : 0.0f);
+            message(on ? "SEQ: RUNS WITH THE DAW" : "SEQ OFF: MIDI PLAYS", on ? "SEQ" : "OFF");
+        };
+    }
+    eb(374, "STUDIO")->onPress = [this](const juce::MouseEvent &) { showStudio(true); };
 
     head("LFO + OUT", 440, 800);
     knob(P_LSHAPE, { 486, R1 }, MINI, "SHAPE", MR);

@@ -268,7 +268,11 @@ static void voice_render(ba_engine *e, float *out, int n)
             if (e->u_vrel < 0.0f)
                 e->venv = 1.0f;
             else if (e->gate)
+#ifdef BA_EXTERNAL_DRUMS
+                e->venv += (1.0f - e->venv) * 0.15f;   /* (Plugin: ~0,15 ms Anstieg - die Note sitzt auf dem Raster) */
+#else
                 e->venv += (1.0f - e->venv) * 0.03f;   /* ~1 ms Anstieg, gegen Knacksen */
+#endif
             else {
                 e->venv *= e->vrel_coef;
                 if (e->venv < 1e-6f)
