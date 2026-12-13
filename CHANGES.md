@@ -3,6 +3,9 @@
 ## Unreleased
 - More scream: RESONANCE now really resonates (the filter's saturation flattened the peak before) and accents on consecutive steps build up a sweep, like the classic acid box
 
+## 1.0.5
+- Fixed: a MIDI note held from the DAW's start (a clip that transposes the pattern) played on its own and held every note of the first bar; it now transposes the pattern from the first step
+
 ## 1.0.4
 - Smoother filter knobs (two smoothing stages, so DAW automation and the knob's steps glide without stairs) <!-- no-announce -->
 
