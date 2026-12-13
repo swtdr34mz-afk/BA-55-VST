@@ -68,26 +68,26 @@ struct Kit {
     float gain;                                /* (the styles about equally loud) */
 };
 static const Kit KITS[BA_NSTYLES] = {
-    /* HOUSE: round warm kick, roomy clap, soft 909-ish hats, congas */
-    { 54, .38f, 30, 40,  55,  20, 0,  0, 127,  45, 1, 112, 100, 20, 40,  90,  0, 0,  63, 127,  44, 4, 3, 3,  60, 110, 6, 24, 108, 10,  63, 127,  62, 12, 20, 30,  0, 127,  60, 1.2f },
-    /* TECHHOUSE: tight punchy kick, snappy dry clap, bright short hats, rim */
-    { 51, .27f, 22, 52,  75,  45, 0,  0, 127,  47, 1, 100, 127, 12, 30, 110,  0, 0,  75, 127,  56, 4, 3, 3,  70, 120, 4, 10, 112,  0,  70, 127,  58, 10, 18, 34,  0, 127,  64, 1.1f },
-    /* TECHNO: long, distorted, rumbling kick, dark clap, metallic ride-like hats, industrial toms */
-    { 47, .55f, 34, 48, 110,  30, 0,  0, 127,  42, 1, 118,  80, 24, 44,  70, 30, 0,  90, 127,  70, 3, 3, 2,  80, 120, 5, 30, 100, 40,  90, 127,  36, 22, 40, 40, 30, 100,  56, 0.62f },
+    /* HOUSE: round warm kick, short clap, soft 909-ish hats */
+    { 54, .38f, 30, 40, 55, 20, 0, 0, 127, 45, 1, 110, 110, 10, 30, 105, 0, 0, 63, 127, 44, 4, 3, 3, 60, 110, 6, 24, 108, 10, 63, 127, 62, 12, 20, 30, 0, 127, 60, 1.2f },
+    /* TECHHOUSE: tight punchy kick, snappy dry clap, bright short hats */
+    { 51, .27f, 22, 52, 75, 45, 0, 0, 127, 47, 1, 108, 127, 9, 28, 115, 0, 0, 66, 127, 56, 4, 3, 3, 70, 120, 4, 10, 112, 0, 70, 127, 58, 10, 18, 34, 0, 127, 64, 1.1f },
+    /* TECHNO: long, distorted, rumbling kick, dark short clap, metallic ride-like hats */
+    { 47, .55f, 34, 48, 110, 30, 0, 0, 127, 43, 1, 112, 100, 10, 30, 95, 10, 0, 70, 127, 70, 3, 3, 2, 80, 120, 5, 30, 100, 40, 90, 127, 36, 22, 40, 40, 30, 100, 56, 0.62f },
     /* TRANCE: clean punchy kick, bright clap, airy rolling hats */
-    { 50, .30f, 24, 60,  60,  55, 0,  0, 127,  50, 1, 105, 127, 16, 30, 127,  0, 0,  63, 127,  64, 4, 4, 4,  60, 110, 4, 22, 116,  0,  63, 127,  60, 10, 20, 30,  0, 127,  66, 1.2f },
+    { 50, .30f, 24, 60, 60, 55, 0, 0, 127, 50, 1, 108, 127, 10, 30, 120, 0, 0, 63, 127, 64, 4, 4, 4, 60, 110, 4, 22, 116, 0, 63, 127, 60, 10, 20, 30, 0, 127, 66, 1.2f },
     /* ACID: 909-style kick with its click, 909 clap, crisp 909 hats and rimshot */
-    { 52, .35f, 28, 50,  80,  60, 0,  0, 127,  46, 1, 108, 120, 14, 34, 110,  0, 0,  70, 127,  58, 4, 3, 3,  70, 115, 5, 20, 108,  0,  70, 127,  60, 10, 20, 30,  0, 127,  70, 1.0f },
-    /* DNB: short clicky kick, a cracking snare (tone + noise, distorted), crisp fast hats, shaker rim */
-    { 58, .20f, 16, 70,  70,  80, 0,  0, 127,  60, 1,  80, 127, 13,  0, 127,  0, 0, 100, 127,  66, 4, 3, 3,  70, 120, 3, 14, 120,  0,  70, 127,  62,  8, 16, 30,  0, 127,  80, 1.25f },
-    /* DUBSTEP: deep boomy kick, a heavy distorted snare with body, low toms */
-    { 45, .50f, 36, 44,  85,  40, 0,  0, 127,  48, 1,  90, 100, 26,  0, 100,  0, 0, 120, 127,  60, 4, 3, 3,  65, 115, 4, 18, 110,  0,  80, 127,  32, 20, 40, 44,  0, 127,  60, 0.9f },
-    /* GLITCHPOP: tiny clicky kick, snappy pitched snare, square hats - all bitcrushed; FM blips */
-    { 60, .18f, 12, 80,  60,  90, 0,  0,  70,  66, 1,  70, 127,  9,  0, 127,  0, 0,  80,  50,  72, 3, 3, 3,  90, 100, 3, 12, 110,  0,  80,  45,  70,  6, 10, 60, 50,  60,  84, 1.3f },
+    { 52, .35f, 28, 50, 80, 60, 0, 0, 127, 46, 1, 108, 120, 10, 32, 112, 0, 0, 70, 127, 58, 4, 3, 3, 70, 115, 5, 20, 108, 0, 70, 127, 60, 10, 20, 30, 0, 127, 70, 1.0f },
+    /* DNB: short clicky kick, a tight clap, crisp fast hats */
+    { 58, .20f, 16, 70, 70, 80, 0, 0, 127, 52, 1, 105, 127, 8, 26, 120, 0, 0, 70, 127, 66, 4, 3, 3, 70, 120, 3, 14, 120, 0, 70, 127, 62, 8, 16, 30, 0, 127, 80, 1.25f },
+    /* DUBSTEP: deep boomy kick, a heavy distorted snare with body */
+    { 45, .50f, 36, 44, 85, 40, 0, 0, 127, 48, 1, 88, 105, 17, 0, 105, 0, 0, 100, 127, 60, 4, 3, 3, 65, 115, 4, 18, 110, 0, 80, 127, 32, 20, 40, 44, 0, 127, 60, 0.9f },
+    /* GLITCHPOP: tiny clicky kick, a crushed clap, square hats - bitcrushed */
+    { 60, .18f, 12, 80, 60, 90, 0, 0, 70, 54, 1, 105, 127, 8, 26, 118, 0, 0, 66, 100, 72, 3, 3, 3, 90, 100, 3, 12, 110, 0, 80, 45, 70, 6, 10, 60, 50, 60, 84, 1.3f },
     /* EDM: huge driven kick with a big click, wide clap, bright open hats */
-    { 48, .45f, 30, 70, 120, 100, 0,  0, 127,  46, 1, 115, 127, 22, 48, 127,  0, 0, 100, 127,  66, 4, 4, 3,  70, 115, 4, 26, 118,  0,  75, 127,  60, 10, 20, 30,  0, 127,  66, 0.58f },
-    /* IDM: short tonal FM kick, ringing band-passed snare, FM metal hats, FM blips - lightly crushed */
-    { 65, .16f, 10, 90,  50,  70, 1, 40,  90,  70, 0,  60, 110, 11,  0,  90, 60, 2,  63,  80,  80, 0, 3, 2, 100,  40, 3, 16,  90, 70,  63,  85,  70,  7, 12, 50, 80,  90,  90, 1.3f },
+    { 48, .45f, 30, 70, 120, 100, 0, 0, 127, 47, 1, 110, 127, 11, 32, 122, 0, 0, 70, 127, 66, 4, 4, 3, 70, 115, 4, 26, 118, 0, 75, 127, 60, 10, 20, 30, 0, 127, 66, 0.58f },
+    /* IDM: short tonal FM kick, a dry clap, FM metal hats - lightly crushed */
+    { 65, .16f, 10, 90, 50, 70, 1, 40, 90, 56, 1, 105, 115, 8, 26, 110, 0, 0, 63, 110, 80, 0, 3, 2, 100, 40, 3, 16, 90, 70, 63, 85, 70, 7, 12, 50, 80, 90, 90, 1.3f },
 };
 
 void LxrGroove::applyKit(bool all)
@@ -125,6 +125,7 @@ void LxrGroove::applyKit(bool all)
         lxr_param(PAR_RESO_4, k.sReso);
         lxr_param(PAR_FILTER_TYPE_4, k.sType);
         lxr_param(PAR_SNARE_DISTORTION, k.sDist);
+        lxr_param(PAR_VOL4, k.sRep ? 96 : 118);   /* (a clap a bit back in the mix, the dubstep snare up front) */
         lxr_param(PAR_VOICE_DECIMATION4, k.sDec);
         lxr_param(PAR_WAVE1_HH, k.hW1);
         lxr_param(PAR_WAVE2_HH, k.hW2);

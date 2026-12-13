@@ -20,17 +20,17 @@ typedef struct {
 #ifdef BA_EXTERNAL_DRUMS
 /* (nur im Plugin: eigene Muster je Genre, gespielt auf der LXR; ihr Klang steht in src/LxrGroove.cpp) */
 static const style_t STYLES[BA_NSTYLES] = {
-    /* HOUSE: Clap auf 2 und 4, offene Hat auf der Offbeat, leiser Shaker dazwischen, Congas, viel MPC-Swing */
+    /* HOUSE: Clap auf 2 und 4, offene Hat auf der Offbeat, leiser Shaker dazwischen, viel MPC-Swing */
     {"X...X...X...X...X...X...X...X...", "....X.......X.......X.......X...",
-     ".g...g...g...g...g...g...g...gx.", "..X...X...X...X...X...X...X...X.", "......x..x......x.....x..x..x...",
+     ".g...g...g...g...g...g...g...gx.", "..X...X...X...X...X...X...X...X.", "................................",
      0.16f, 0, 54.0f, 0.38f, 0.45f, 0.35f, 1},
-    /* TECHHOUSE: trocken und knapp, geshuffelte Sechzehntel, kurze Hat, Rim synkopiert */
+    /* TECHHOUSE: trocken und knapp, geshuffelte Sechzehntel, kurze Hat */
     {"X...X...X...X...X...X...X...X...", "....X.......X.......X.......X...",
-     ".x.g.x.g.x.g.x.x.x.g.x.g.x.g.xgx", "..X...X...X...X...X...X...X...X.", "...x..x....x.x.....x..x...x...x.",
+     ".x.g.x.g.x.g.x.x.x.g.x.g.x.g.xgx", "..X...X...X...X...X...X...X...X.", "................................",
      0.11f, 0, 51.0f, 0.32f, 0.55f, 0.45f, 0},
-    /* TECHNO: gerade, die Kick treibt (mit Rumble davor), Clap nur auf 4, metallische Hats, Industrial-Toms */
+    /* TECHNO: gerade, die Kick treibt (mit Rumble davor), Clap nur auf 4, metallische Hats */
     {"X...X...X...X..gX...X...X...X..g", "............x...............x...",
-     ".g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x", "..X...X...X...X...X...X...X...X.", "......x.......x.x.....x.......x.",
+     "................................", "..X...X...X...X...X...X...X...X.", "................................",
      0.0f, 0, 47.0f, 0.55f, 0.35f, 0.75f, 2},
     /* TRANCE: gerade, rollende offene Offbeat-Hat, helle Clap, ein Wirbel ans Ende */
     {"X...X...X...X...X...X...X...X...", "....X.......X.......X.......XgxX",
@@ -40,25 +40,25 @@ static const style_t STYLES[BA_NSTYLES] = {
     {"X...X...X...X...X...X...X...X.g.", "....X.......X.......X.......X...",
      "xgXgxgXgxgXgxgXgxgXgxgXgxgXgxgXg", "..............X...............X.", "..x..x....x..x.....x..x....x..x.",
      0.06f, 0, 52.0f, 0.35f, 0.50f, 0.50f, 0},
-    /* DNB: Two-Step (zweite Kick vor die zweite Snare), Crack-Snare mit Ghost Notes, schnelle Hats */
+    /* DNB: Two-Step (zweite Kick vor die zweite Snare), Clap mit Ghost Notes, schnelle Hats */
     {"X.........X.....X.x.......X.....", "....X..g....X.g.....X..g....X..g",
-     "x.g.x.gxx.g.x.g.x.g.x.gxx.g.x.gx", "..............x...............x.", "...g..g....g..g...g..g....g..g..",
+     "x.g.x.gxx.g.x.g.x.g.x.gxx.g.x.gx", "..............x...............x.", "................................",
      0.0f, 1, 58.0f, 0.24f, 0.80f, 0.40f, 0},
-    /* DUBSTEP: Halftime - Kick auf 1, schwere Snare auf 3, Hats in Dreiergruppen, tiefe Toms */
-    {"X.........x.....X......x.x.....", "........X...............X.......",
-     "x..x..x..x..x..xx..x..x..x..x..x", "..............................X.", "...........x...........x...x....",
+    /* DUBSTEP: Halftime - Kick auf 1, schwere Snare auf 3, Hats in Dreiergruppen */
+    {"X.........x.....X......x.x......", "........X...............X.......",
+     "x..x..x..x..x..xx..x..x..x..x..x", "..............................X.", "................................",
      0.0f, 1, 45.0f, 0.55f, 0.45f, 0.70f, 2},
-    /* GLITCHPOP: Pop-Backbeat, kleine knackige Kick, stotternde Hats, Blips - alles bitgecrusht */
+    /* GLITCHPOP: Pop-Backbeat, kleine knackige Kick, stotternde Hats - bitgecrusht */
     {"X......X..X.....X......X.X....x.", "....X.......X.......X.......X.X.",
-     "x.xrx.x.x.xrx.x.x.xrx.x.x.x.rrrr", "......x...............x.........", ".x.....x..x...x..x..g....x..x...",
+     "x.xrx.x.x.xrx.x.x.xrx.x.x.x.rrrr", "......x...............x.........", "................................",
      0.03f, 0, 60.0f, 0.20f, 0.90f, 0.40f, 1},
     /* EDM: Big Room - riesige Kick, breite Clap, offene Offbeat-Hat, sonst Platz */
     {"X...X...X...X...X...X...X...X.x.", "....X.......X.......X.......X...",
      "................................", "..X...X...X...X...X...X...X...X.", "................................",
      0.0f, 0, 48.0f, 0.45f, 0.70f, 0.80f, 0},
-    /* IDM: gebrochen, Ghost Notes, Wirbel, die Perc im Dreier gegen den Vierer */
+    /* IDM: gebrochen, Ghost Notes, Wirbel */
     {"X..x....X.x...x.X....x..X..x.x..", "....X..g....X.g.....X.x..g.X....",
-     "xrx.xx.rx.xxr.x.xrxx.x.rx.x.xrrr", ".....x.........x.........x......", "x..x..x..x..x..x..x..x..x..x..x.",
+     "xrx.xx.rx.xxr.x.xrxx.x.rx.x.xrrr", ".....x.........x.........x......", "................................",
      0.0f, 1, 65.0f, 0.18f, 0.85f, 0.55f, 1},
 };
 #else
