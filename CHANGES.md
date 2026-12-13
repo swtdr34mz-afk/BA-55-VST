@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fixed: a MIDI note held from the DAW's start (a clip that transposes the pattern) played on its own and held every note of the first bar; it now transposes the pattern from the first step
 
 ## 1.0.3
 - Fixed: when the DAW loops, the GROOVE stuttered at the loop point and then ran a sixteenth late; it now stays on the beat

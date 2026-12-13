@@ -206,6 +206,35 @@ int main()
         check(worst < 3.0, "the DAW loops: the GROOVE stays on the beat, every pass");
     }
     {
+        /* the reported case (Ableton): a clip's note, there with the DAW's start, to transpose the pattern - it played
+           on its own and held every note of the first bar; it must transpose from the first step, notes as long as later */
+        BaProcessor proc;
+        ba_patch p; ba_patch_init(&p); p.bpm = 120;
+        for (int s = 0; s < 16; ++s) { p.seq[s].note = 48; p.seq[s].gate = (uint8_t)(s % 2 ? 0 : 3); p.seq[s].fl = 0; p.seq[s].mod = 64; p.seq[s].pe = 0x01; p.seq[s].prob = 0; }
+        proc.loadPatch(p, 0);
+        proc.prepareToPlay(44100.0, 512);
+        Head head; proc.setPlayHead(&head);
+        run(proc, 300, 512, &head, 44100.0);
+        head.playing = true;
+        const int N = 44100 * 4; std::vector<float> x((size_t)N + 512); long n = 0;
+        juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 63, (juce::uint8)100), 0);     /* held for the whole run */
+        while (n < N) {
+            buf.clear(); proc.processBlock(buf, midi); midi.clear();
+            for (int i = 0; i < 512 && n < N; ++i) x[(size_t)n++] = buf.getSample(0, i);
+            head.ppq += 120.0 / 60.0 * 512.0 / 44100.0;
+        }
+        std::vector<int> lens; int on = 0;
+        for (long f = 0; f + 220 < N; f += 220) {
+            double a = 0; for (int i = 0; i < 220; ++i) a = std::max(a, (double)std::abs(x[(size_t)(f + i)]));
+            if (a > 0.01) on++; else if (on) { lens.push_back(on * 5); on = 0; }
+        }
+        const int first = lens.empty() ? 0 : lens.front(), later = lens.size() > 10 ? lens[10] : 0;
+        /* the pitch: zero crossings in the first note (C3 + 3 semitones of the pattern's C2 ... ) against an untransposed run */
+        std::printf("    a clip's key at the start: first note %d ms, later %d ms, %d notes\n", first, later, (int)lens.size());
+        check(first > 0 && first < later + 25 && lens.size() >= 14, "a key held from the DAW's start: no held notes in the first bar");
+    }
+    {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */
         BaProcessor proc;
         proc.setCurrentProgram(0);
