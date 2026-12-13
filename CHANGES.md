@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.13
 - Timing: sequencer notes now sit on the DAW's grid (they landed about 1 ms late: the reported latency missed part of the resampler, and the amp took ~1 ms to open)
 - SEQ (PATCH section): turn it off and the DAW's start leaves the sequencer still - MIDI notes play the voice like a mono synth
 
