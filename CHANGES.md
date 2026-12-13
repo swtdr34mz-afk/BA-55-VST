@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.10
 - New STUDIO view (STUDIO in the PATCH section): the whole pattern as a piano roll over all 64 steps, lanes for accent, slide, gate, mod, pitch env and chance drawn like automation, the length on the ruler, the GROOVE's drums under it; CLEAR, RANDOM, SHIFT, OCT, DOUBLE
 
 ## 1.0.9
