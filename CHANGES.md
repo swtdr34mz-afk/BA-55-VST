@@ -4,7 +4,8 @@
 - SCALE is applied to the pattern (only notes of the scale play, as in the manual)
 - GLIDE also sets the slide time of the sequencer's slides (all the way left: the box's fixed time)
 - EXCITE really adds the overtones of the lows (before, it did almost nothing)
-- More scream: RESONANCE now really resonates (the filter's saturation flattened the peak before) and accents on consecutive steps build up a sweep, like the classic acid box
+- More bite at the top of RESONANCE (the last part of the knob); everything below sounds as before, factory patches included
+- Ear guard: loud shrill highs above about 5 kHz are turned down smoothly
 
 ## 1.0.5
 - Fixed: a MIDI note held from the DAW's start (a clip that transposes the pattern) played on its own and held every note of the first bar; it now transposes the pattern from the first step

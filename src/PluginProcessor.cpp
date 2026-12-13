@@ -347,6 +347,8 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
 
     /* read at the host's rate; the output's guard: no DC, never above -3 dBFS */
     const float rel = 1.0f - std::exp(-1.0f / (0.08f * (float)fs));
+    const float hfK = 1.0f - std::exp(-2.0f * juce::MathConstants<float>::pi * 5000.0f / (float)fs);
+    const float hfAtt = 1.0f - std::exp(-1.0f / (0.001f * (float)fs)), hfRel = 1.0f - std::exp(-1.0f / (0.15f * (float)fs));
     const float dcR = 1.0f - (float)(2.0 * juce::MathConstants<double>::pi * 5.0 / fs);
     float *outL = buffer.getWritePointer(0), *outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
     float pk = 0.0f;
@@ -357,6 +359,16 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             dcX[c] = x[c];
             dcY[c] = y;
             x[c] = y;
+        }
+        {   /* ear guard: the part above ~5 kHz may not get loud (a screaming resonance, noise, drive) - above about
+               -20 dBFS it is turned down smoothly, the rest of the sound stays as it is */
+            float hf[2];
+            for (int c = 0; c < 2; ++c) { hfLp[c] += (x[c] - hfLp[c]) * hfK; hf[c] = x[c] - hfLp[c]; }
+            const float lvl = juce::jmax(std::abs(hf[0]), std::abs(hf[1]));
+            hfEnv += (lvl - hfEnv) * (lvl > hfEnv ? hfAtt : hfRel);
+            const float g = hfEnv > 0.1f ? 0.1f / hfEnv : 1.0f;
+            hfGain += (g - hfGain) * (g < hfGain ? hfAtt : hfRel);
+            for (int c = 0; c < 2; ++c) x[c] = hfLp[c] + hf[c] * hfGain;
         }
         const float a = juce::jmax(std::abs(x[0]), std::abs(x[1]));
         const float want = a > CEIL ? CEIL / a : 1.0f;

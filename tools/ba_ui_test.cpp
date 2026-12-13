@@ -226,9 +226,9 @@ int main()
             }
             return hi / juce::jmax(1e-12, all);
         };
-        const double r0 = bright(0.0f), r1 = bright(127.0f);
-        std::printf("    resonance: highs at 0 %.4f, at full %.4f\n", r0, r1);
-        check(r1 > r0 * 3.0, "RESONANCE at full: a peak that screams, not the same as at 0");
+        const double r0 = bright(100.0f), r1 = bright(127.0f);
+        std::printf("    resonance: highs at 100 %.4f, at full %.4f\n", r0, r1);
+        check(r1 > r0 * 1.3, "RESONANCE at the top: more bite than below (below it sounds as before)");
     }
     {
         /* every control must do what the manual says: these three did nothing in a pattern - SCALE (the manual: "the
@@ -287,6 +287,26 @@ int main()
         /* the pitch: zero crossings in the first note (C3 + 3 semitones of the pattern's C2 ... ) against an untransposed run */
         std::printf("    a clip's key at the start: first note %d ms, later %d ms, %d notes\n", first, later, (int)lens.size());
         check(first > 0 && first < later + 25 && lens.size() >= 14, "a key held from the DAW's start: no held notes in the first bar");
+    }
+    {
+        /* ear guard: the shrillest setting (noise, cutoff, resonance and drive all the way up) - the part above ~5 kHz
+           stays moderate, never a piercing peak */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        for (int q : { P_NOISE, P_CUTOFF, P_RESON, P_DRIVE }) proc.setValue(q, 127.0f);
+        proc.prepareToPlay(48000.0, 512);
+        Head head; head.bpm = 128.0; proc.setPlayHead(&head);
+        run(proc, 10, 512, &head); head.playing = true;
+        juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+        float lp = 0.0f; double env = 0.0, worst = 0.0;
+        const float k = 1.0f - std::exp(-2.0f * 3.14159265f * 5000.0f / 48000.0f);
+        for (int b = 0; b < 48000 * 3 / 512; ++b) {
+            buf.clear(); proc.processBlock(buf, midi);
+            for (int i = 0; i < 512; ++i) { const float x = buf.getSample(0, i); lp += (x - lp) * k; env += (std::abs(x - lp) - env) * 0.004; if (b > 20) worst = std::max(worst, env); }
+            head.ppq += 128.0 / 60.0 * 512.0 / 48000.0;
+        }
+        std::printf("    ear guard: loudest highs %.3f\n", worst);
+        check(worst < 0.16, "ear guard: shrill highs above 5 kHz stay moderate");
     }
     {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */

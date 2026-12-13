@@ -47,7 +47,6 @@ static inline float vco(float ph, float dt, int w)
 /* ---- das Filter: ein State-Variable-Filter (12 dB) im Geist des Polivoks / der Acidbox. Die beiden Integratoren
  *      sättigen wie die übersteuerten Verstärker im Original: bei viel Resonanz kippt es in ein rauhes, stabiles
  *      Pfeifen, ganz rechts schwingt es selbst. Tiefpass oder Bandpass. ---- */
-#define SVF_IN 0.08f
 static inline float svf_run(ba_svf *f, float x, float g, float r, int bp)
 {
     float hp = (x - (2.0f * r + g) * f->s1 - f->s2) / (1.0f + 2.0f * r * g + g * g);
@@ -133,8 +132,6 @@ static void voice_on(ba_engine *e, int note, int tie, int slide, const ba_step *
         e->fenv = 1.0f;                  /* die Filterhüllkurve beginnt von vorn */
         e->acc = st && (st->fl & BA_ACC) ? 1.0f : 0.0f;
 #ifdef BA_EXTERNAL_DRUMS
-        if (e->acc > 0.0f)               /* (Plugin: Accents nacheinander laden den Sweep weiter auf - das „Wow“) */
-            e->acc_sw += (1.0f - e->acc_sw) * 0.55f;
 #endif
         if (st && BA_PE_DEPTH(st->pe)) { /* PITCH ENV dieses Steps */
             e->pe = 1.0f;
@@ -252,9 +249,8 @@ static void voice_render(ba_engine *e, float *out, int n)
         /* das Filter: Cutoff, Hüllkurve, ACCENT, MOD-Spur, LFO */
 #ifdef BA_EXTERNAL_DRUMS
         /* (Plugin: ACCENT beißt mehr - das Acid-Quietschen) */
-        e->acc_sw *= ba_expf(-(float)c / (0.25f * e->sr));   /* der Sweep fällt in ~¼ s */
-        cut = e->s_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.3f + e->acc_sw * 1.4f;
-        res = ba_clamp(e->s_res + e->acc * 0.05f + e->acc_sw * 0.1f, 0.0f, 1.0f);
+        cut = e->s_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.45f;
+        res = ba_clamp(e->s_res + e->acc * 0.07f, 0.0f, 1.0f);
 #else
         cut = e->u_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.35f;
         res = ba_clamp(e->u_res + e->acc * 0.04f, 0.0f, 1.0f);
@@ -312,7 +308,11 @@ static void voice_render(ba_engine *e, float *out, int n)
 #ifdef BA_EXTERNAL_DRUMS
                 /* (Plugin: das Filter arbeitet leiser, damit die Resonanz Platz hat zu steigen - erst ganz oben
                    sättigt sie und kreischt; vorher drückte die Sättigung jede Resonanzspitze platt) */
-                y = svf_run(&e->vcf, (v * mixg * comp * 1.4f) * SVF_IN + 1e-9f, g, r, e->bp) * (1.0f / SVF_IN);
+                {   /* nur ganz oben am RESONANCE-Regler (ab ~85 %) arbeitet das Filter leiser, damit die Resonanz
+                       steigen kann - darunter klingt alles wie bisher (auch alle Presets); mäßig, gehörschonend */
+                    float xr = ba_clamp((res - 0.84f) / 0.16f, 0.0f, 1.0f), sin = 1.0f - 0.7f * xr * xr;
+                    y = svf_run(&e->vcf, (v * mixg * comp * 1.4f) * sin + 1e-9f, g, r, e->bp) * ((1.0f - 0.25f * xr) / sin);
+                }
 #else
                 y = svf_run(&e->vcf, v * mixg * comp * 1.4f + 1e-9f, g, r, e->bp);
 #endif
