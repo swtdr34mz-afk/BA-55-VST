@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.12
 - Build the GROOVE yourself: in the STUDIO view, click drum hits in or out (Shift: accent, right click: ghost), drag to draw; it is saved with the project, RESET GROOVE brings the style's pattern back
 
 ## 1.0.11
