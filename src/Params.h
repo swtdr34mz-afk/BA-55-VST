@@ -10,7 +10,7 @@ namespace ba {
 
 enum {
     G_ON = BA_NP, G_STYLE, G_KICK, G_DRUMS, G_PUMP, G_REL, G_HATS, G_TUNE, G_VAR,
-    X_BPM, X_VOLUME, X_WEIGHT, X_EXCITE,
+    X_BPM, X_VOLUME, X_WEIGHT, X_EXCITE, X_SEQ,
     NPARAM
 };
 
@@ -23,6 +23,7 @@ inline float maxOf(int p)
     if (p < BA_NP) return isList(p) ? (float)(listCount(p) - 1) : 127.0f;
     switch (p) {
     case G_ON: return 1.0f;
+    case X_SEQ: return 1.0f;
     case G_STYLE: return (float)(BA_NSTYLES - 1);
     case X_BPM: return 300.0f;
     default: return 127.0f;

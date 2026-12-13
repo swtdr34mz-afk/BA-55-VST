@@ -103,6 +103,7 @@ static float laneLevel(int style, int lane)
     }
     return (float)best;
 }
+
 static int fails = 0;
 static void check(bool ok, const char *what) { std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what); if (!ok) fails++; }
 
@@ -119,6 +120,35 @@ struct Head : juce::AudioPlayHead {
         return p;
     }
 };
+
+/* where a sequencer note lands against the DAW's grid (the reported latency taken off): ms, + late, - early; the
+   onset is where it reaches 10 % of its peak */
+static double onsetMs(double fs, int bs, int step)
+{
+    BaProcessor proc;
+    proc.setCurrentProgram(0);
+    auto &seq = proc.patch().seq;
+    for (auto &s : seq) { s.gate = 0; s.fl = 0; s.prob = 0; s.pe = 0; }
+    seq[step].gate = 5; seq[step].note = 48;
+    proc.setValue(P_LAST, 15.0f);
+    proc.setRateAndBufferSizeDetails(fs, bs);
+    proc.prepareToPlay(fs, bs);
+    Head head; head.bpm = 120.0; proc.setPlayHead(&head);
+    juce::AudioBuffer<float> buf(2, bs); juce::MidiBuffer midi;
+    for (int b = 0; b < 8; ++b) { buf.clear(); proc.processBlock(buf, midi); }
+    head.ppq = 0.0; head.playing = true;
+    std::vector<float> x;
+    for (int b = 0; b < (int)(fs * 1.5) / bs; ++b) {
+        buf.clear(); proc.processBlock(buf, midi);
+        for (int i = 0; i < bs; ++i) x.push_back(buf.getSample(0, i));
+        head.ppq += 2.0 * bs / fs;
+    }
+    float pk = 0.0f;
+    for (float v : x) pk = std::max(pk, std::abs(v));
+    long first = -1;
+    for (size_t i = 0; i < x.size(); ++i) if (std::abs(x[i]) > pk * 0.1f) { first = (long)i; break; }
+    return (first - (step * 0.125 * fs + proc.getLatencySamples())) * 1000.0 / fs;
+}
 
 static float run(BaProcessor &p, int blocks, int n = 512, Head *h = nullptr, double fs = 48000.0, bool *bad = nullptr)
 {
@@ -141,6 +171,7 @@ static float run(BaProcessor &p, int blocks, int n = 512, Head *h = nullptr, dou
 
 int main()
 {
+
     juce::ScopedJuceInitialiser_GUI gui;
     winsize::file().deleteFile();                         /* (a fresh machine: no size remembered) */
     const int W = ba_ui::Panel::W, H = ba_ui::Panel::H;
@@ -407,6 +438,37 @@ int main()
             ok = ok && h > k * 0.12f && o > k * 0.18f;
         }
         check(ok, "GROOVE: the hats sound in every style");
+    }
+    {
+        /* timing: a sequencer note sits on the DAW's grid (it landed 1.4 ms late: the reported latency left out the
+           resampler's half window, and the VCA took ~1 ms to open) */
+        double worst = 0.0;
+        for (double fs : { 44100.0, 48000.0, 96000.0 })
+            for (int step : { 1, 9 }) {
+                const double ms = onsetMs(fs, 512, step);
+                std::printf("    onset %.0f Hz step %d: %+.2f ms\n", fs, step, ms);
+                worst = std::max(worst, std::abs(ms));
+            }
+        check(worst < 0.3, "timing: sequencer notes within 0.3 ms of the grid");
+    }
+    {
+        /* SEQ off: the DAW plays, the sequencer stays still; a MIDI note plays the voice */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        proc.setValue(ba::X_SEQ, 0.0f);
+        proc.setRateAndBufferSizeDetails(48000.0, 512);
+        proc.prepareToPlay(48000.0, 512);
+        Head head; head.bpm = 120.0; head.playing = true; proc.setPlayHead(&head);
+        const float quiet = run(proc, 150, 512, &head);
+        check(quiet < 1e-4f && !proc.running.load(), "SEQ off: the DAW's start leaves the sequencer still");
+        juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 48, (juce::uint8)100), 0);
+        float pk = 0.0f;
+        for (int b = 0; b < 20; ++b) {
+            buf.clear(); proc.processBlock(buf, midi); midi.clear();
+            pk = std::max(pk, buf.getMagnitude(0, 512));
+        }
+        check(pk > 0.05f, "SEQ off: a MIDI note plays the voice");
     }
     {
         /* ear guard: the shrillest setting (noise, cutoff, resonance and drive all the way up) - the part above ~5 kHz

@@ -49,7 +49,7 @@ void BaProcessor::prepareToPlay(double sampleRate, int)
     rendered = 0;
     pos = (double)LAT;                           /* (the read sits LAT behind what is rendered) */
     tickAt.reserve(256);
-    setLatencySamples(juce::roundToInt(LAT * sampleRate / ER));
+    setLatencySamples(juce::roundToInt((LAT + ba::Resampler::HALF) * sampleRate / ER));   /* (the read is centred HALF behind pos) */
     limGain = 1.0f;
 }
 
@@ -254,6 +254,7 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
             if (auto b = info->getBpm()) bpm = juce::jlimit(20.0, 400.0, *b);
             if (auto q = info->getPpqPosition()) ppq = *q;
         }
+    if (value(ba::X_SEQ) < 0.5f) hp = false;     /* SEQ off: the DAW's start leaves the sequencer alone, MIDI plays the voice */
     e->host_bpm = hp ? (float)bpm : 0.0f;    /* the sequencer's tempo: the host's own, from the first step on */
     /* nothing playing, nothing coming and a second of silence behind: the engine rests (no CPU while idle); it picks up
        where it stopped with the next note, the host's start or the sequencer */
@@ -280,6 +281,7 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         }
         for (double tb = tickBeat(nextTick, sw); tb < q1; tb = tickBeat(nextTick, sw)) {
             tickAt.push_back(at(juce::jmax(0.0, (tb - ppq) / dq)));
+            if (std::getenv("TICKDBG") && nextTick % 6 == 0) std::fprintf(stderr, "tick %lld at %lld (pos %.1f rendered %lld, ppq %.4f tb %.4f)\n", (long long)nextTick, (long long)tickAt.back(), pos, (long long)rendered, ppq, tb);
             ++nextTick;
         }
         bpmNow.store((float)bpm);

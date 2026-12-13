@@ -6,10 +6,10 @@ namespace ba {
 
 static const char *const EXTRA_NAME[NPARAM - BA_NP] = { "Groove On", "Groove Style", "Groove Kick", "Groove Drums",
                                                          "Groove Pump", "Groove Release", "Groove Hats", "Groove Tune",
-                                                         "Groove Variation", "Tempo", "Volume", "Weight", "Excite" };
+                                                         "Groove Variation", "Tempo", "Volume", "Weight", "Excite", "Sequencer" };
 static const char *const EXTRA_ID[NPARAM - BA_NP] = { "groove_on", "groove_style", "groove_kick", "groove_drums",
                                                        "groove_pump", "groove_release", "groove_hats", "groove_tune",
-                                                       "groove_var", "tempo", "volume", "weight", "excite" };
+                                                       "groove_var", "tempo", "volume", "weight", "excite", "sequencer" };
 
 juce::String paramName(int p) { return p < BA_NP ? juce::String(BA_PARAMS[p].name) : juce::String(EXTRA_NAME[p - BA_NP]); }
 
@@ -41,6 +41,7 @@ float defaultOf(int p)
     case X_BPM: return 120.0f;
     case X_WEIGHT: return 48.0f;
     case X_EXCITE: return 0.0f;
+    case X_SEQ: return 1.0f;   /* (the sequencer runs with the DAW; off: MIDI notes play the voice) */
     default: return 100.0f;   /* volume */
     }
 }
@@ -82,6 +83,7 @@ juce::String valueText(int p, float v)
     }
     switch (p) {
     case G_ON: return i ? "ON" : "OFF";
+    case X_SEQ: return i ? "WITH THE DAW" : "OFF - MIDI ONLY";
     case G_STYLE: return BA_STYLE_NAME[juce::jlimit(0, BA_NSTYLES - 1, i)];
     case G_TUNE: return i == 64 ? juce::String("0") : juce::String(i - 64);
     case X_BPM: return juce::String(i) + " BPM";

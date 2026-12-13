@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- Timing: sequencer notes now sit on the DAW's grid (they landed about 1 ms late: the reported latency missed part of the resampler, and the amp took ~1 ms to open)
+- SEQ (PATCH section): turn it off and the DAW's start leaves the sequencer still - MIDI notes play the voice like a mono synth
 
 ## 1.0.12
 - Build the GROOVE yourself: in the STUDIO view, click drum hits in or out (Shift: accent, right click: ghost), drag to draw; it is saved with the project, RESET GROOVE brings the style's pattern back
