@@ -206,6 +206,60 @@ int main()
         check(worst < 3.0, "the DAW loops: the GROOVE stays on the beat, every pass");
     }
     {
+        /* the reported case: no scream - the filter's saturation flattened every resonance peak (RESONANCE at 0 and at
+           full sounded the same); full resonance must bring a clear peak (far more energy above 1 kHz) */
+        auto bright = [](float res) {
+            BaProcessor proc;
+            ba_patch p; ba_patch_init(&p); p.bpm = 128;
+            for (int s = 0; s < 16; ++s) { p.seq[s].note = 36; p.seq[s].gate = 5; p.seq[s].fl = 0; p.seq[s].mod = 64; p.seq[s].pe = 0x01; p.seq[s].prob = 0; }
+            proc.loadPatch(p, 0);
+            proc.setValue(P_WAVE, 1.0f); proc.setValue(P_RESON, res); proc.setValue(P_CUTOFF, 45.0f); proc.setValue(P_FDEPTH, 85.0f);
+            proc.prepareToPlay(48000.0, 512);
+            Head head; head.bpm = 128.0; proc.setPlayHead(&head);
+            run(proc, 10, 512, &head); head.playing = true;
+            juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+            double hi = 0.0, all = 0.0; float x1 = 0.0f;
+            for (int b = 0; b < 48000 * 2 / 512; ++b) {
+                buf.clear(); proc.processBlock(buf, midi);
+                for (int i = 0; i < 512; ++i) { const float x = buf.getSample(0, i), d = x - x1; x1 = x; hi += (double)d * d; all += (double)x * x; }
+                head.ppq += 128.0 / 60.0 * 512.0 / 48000.0;
+            }
+            return hi / juce::jmax(1e-12, all);
+        };
+        const double r0 = bright(100.0f), r1 = bright(127.0f);
+        std::printf("    resonance: highs at 100 %.4f, at full %.4f\n", r0, r1);
+        check(r1 > r0 * 1.3, "RESONANCE at the top: more bite than below (below it sounds as before)");
+    }
+    {
+        /* every control must do what the manual says: these three did nothing in a pattern - SCALE (the manual: "the
+           selected scale is automatically applied"), GLIDE (slide time) and EXCITE (overtones of the lows) */
+        auto render = [](int param, float v) {
+            BaProcessor proc;
+            ba_patch p; ba_patch_init(&p); p.bpm = 128;
+            const int notes[8] = { 36, 39, 42, 36, 46, 37, 44, 36 };
+            for (int s = 0; s < 16; ++s) { p.seq[s].note = (uint8_t)notes[s % 8]; p.seq[s].gate = 5; p.seq[s].fl = (uint8_t)(s % 4 == 1 ? BA_SLD : 0); p.seq[s].mod = 64; p.seq[s].pe = 0x01; p.seq[s].prob = 0; }
+            proc.loadPatch(p, 0);
+            proc.setValue(P_WAVE, 0.0f);
+            proc.setValue(param, v);
+            proc.prepareToPlay(48000.0, 512);
+            Head head; head.bpm = 128.0; proc.setPlayHead(&head);
+            run(proc, 10, 512, &head); head.playing = true;
+            std::vector<float> out; juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+            for (int b = 0; b < 48000 * 2 / 512; ++b) { buf.clear(); proc.processBlock(buf, midi); for (int i = 0; i < 512; ++i) out.push_back(buf.getSample(0, i)); head.ppq += 128.0 / 60.0 * 512.0 / 48000.0; }
+            return out;
+        };
+        auto differs = [&](int param, float a, float b) {
+            auto x = render(param, a), y = render(param, b);
+            double d = 0, e = 0; for (size_t i = 0; i < x.size(); ++i) { d += (x[i] - y[i]) * (x[i] - y[i]); e += x[i] * x[i]; }
+            return d / (e + 1e-12);
+        };
+        const double sc = differs(P_SCALE, 0.0f, 1.0f), gl = differs(P_GLIDE, 0.0f, 127.0f), ex = differs(ba::X_EXCITE, 0.0f, 127.0f);
+        std::printf("    SCALE %.3f, GLIDE %.3f, EXCITE %.3f (change in the sound)\n", sc, gl, ex);
+        check(sc > 0.05, "SCALE: the pattern's notes snap to the scale");
+        check(gl > 0.02, "GLIDE: the slides get longer");
+        check(ex > 0.005, "EXCITE: overtones of the lows come in");
+    }
+    {
         /* the reported case (Ableton): a clip's note, there with the DAW's start, to transpose the pattern - it played
            on its own and held every note of the first bar; it must transpose from the first step, notes as long as later */
         BaProcessor proc;
@@ -233,6 +287,26 @@ int main()
         /* the pitch: zero crossings in the first note (C3 + 3 semitones of the pattern's C2 ... ) against an untransposed run */
         std::printf("    a clip's key at the start: first note %d ms, later %d ms, %d notes\n", first, later, (int)lens.size());
         check(first > 0 && first < later + 25 && lens.size() >= 14, "a key held from the DAW's start: no held notes in the first bar");
+    }
+    {
+        /* ear guard: the shrillest setting (noise, cutoff, resonance and drive all the way up) - the part above ~5 kHz
+           stays moderate, never a piercing peak */
+        BaProcessor proc;
+        proc.setCurrentProgram(0);
+        for (int q : { P_NOISE, P_CUTOFF, P_RESON, P_DRIVE }) proc.setValue(q, 127.0f);
+        proc.prepareToPlay(48000.0, 512);
+        Head head; head.bpm = 128.0; proc.setPlayHead(&head);
+        run(proc, 10, 512, &head); head.playing = true;
+        juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+        float lp = 0.0f; double env = 0.0, worst = 0.0;
+        const float k = 1.0f - std::exp(-2.0f * 3.14159265f * 5000.0f / 48000.0f);
+        for (int b = 0; b < 48000 * 3 / 512; ++b) {
+            buf.clear(); proc.processBlock(buf, midi);
+            for (int i = 0; i < 512; ++i) { const float x = buf.getSample(0, i); lp += (x - lp) * k; env += (std::abs(x - lp) - env) * 0.004; if (b > 20) worst = std::max(worst, env); }
+            head.ppq += 128.0 / 60.0 * 512.0 / 48000.0;
+        }
+        std::printf("    ear guard: loudest highs %.3f\n", worst);
+        check(worst < 0.16, "ear guard: shrill highs above 5 kHz stay moderate");
     }
     {
         /* nothing playing: after a moment of silence the engine rests (no CPU), and wakes with the next key */

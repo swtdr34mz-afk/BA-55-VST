@@ -117,7 +117,12 @@ static void voice_update(ba_engine *e)
 
 static void voice_on(ba_engine *e, int note, int tie, int slide, const ba_step *st)
 {
+#ifdef BA_EXTERNAL_DRUMS
+    /* (Plugin: GLIDE gilt auch für die Slides des Sequencers - ganz links die feste Zeit des Geräts, aufgedreht länger) */
+    float ms = slide ? (e->u_glide > SLIDE_MS ? e->u_glide : SLIDE_MS) : (!tie && e->u_glide > 0.0f && !st) ? e->u_glide : 0.0f;
+#else
     float ms = slide ? SLIDE_MS : (!tie && e->u_glide > 0.0f && !st) ? e->u_glide : 0.0f;
+#endif
     e->pitch_to = (float)note;
     if (ms <= 0.0f || e->note < 0)
         e->pitch = e->pitch_to;
@@ -126,6 +131,8 @@ static void voice_on(ba_engine *e, int note, int tie, int slide, const ba_step *
     if (!(tie && e->gate)) {
         e->fenv = 1.0f;                  /* die Filterhüllkurve beginnt von vorn */
         e->acc = st && (st->fl & BA_ACC) ? 1.0f : 0.0f;
+#ifdef BA_EXTERNAL_DRUMS
+#endif
         if (st && BA_PE_DEPTH(st->pe)) { /* PITCH ENV dieses Steps */
             e->pe = 1.0f;
             e->pe_amt = (float)BA_PE_DEPTH(st->pe) * 2.0f;   /* 2 .. 18 Halbtöne über der Note, fällt zu ihr */
@@ -298,7 +305,17 @@ static void voice_render(ba_engine *e, float *out, int n)
                     e->bbd_w = (e->bbd_w + 1) & (BA_BBD_N - 1);
                 }
                 v += square(ph2, ba_clamp(inc2, 1e-6f, 0.5f)) * e->u_sub * 0.95f + nz * e->u_noise;
+#ifdef BA_EXTERNAL_DRUMS
+                /* (Plugin: das Filter arbeitet leiser, damit die Resonanz Platz hat zu steigen - erst ganz oben
+                   sättigt sie und kreischt; vorher drückte die Sättigung jede Resonanzspitze platt) */
+                {   /* nur ganz oben am RESONANCE-Regler (ab ~85 %) arbeitet das Filter leiser, damit die Resonanz
+                       steigen kann - darunter klingt alles wie bisher (auch alle Presets); mäßig, gehörschonend */
+                    float xr = ba_clamp((res - 0.84f) / 0.16f, 0.0f, 1.0f), sin = 1.0f - 0.7f * xr * xr;
+                    y = svf_run(&e->vcf, (v * mixg * comp * 1.4f) * sin + 1e-9f, g, r, e->bp) * ((1.0f - 0.25f * xr) / sin);
+                }
+#else
                 y = svf_run(&e->vcf, v * mixg * comp * 1.4f + 1e-9f, g, r, e->bp);
+#endif
                 if (!sub)
                     ya = y;
             }
@@ -319,12 +336,20 @@ static void voice_render(ba_engine *e, float *out, int n)
                 /* EXCITE: die Tiefen (unter ~120 Hz) sättigen, nur die neuen Obertöne (~180-900 Hz) dazu */
                 e->ex_lo1 += (y - e->ex_lo1) * e->ex_g1;
                 e->ex_lo2 += (e->ex_lo1 - e->ex_lo2) * e->ex_g1;
-                lo = e->ex_lo2 * 3.0f;
-                h = ba_soft(lo) + 0.35f * ba_abs(lo);
+                /* (die Tiefen vor dem Sättigen auf gleiche Höhe gebracht: es entstehen Obertöne, wie laut der Bass
+                   auch ist - vorher war ein leiser Bass fast linear und EXCITE tat kaum etwas) */
+                e->ex_env += (ba_abs(e->ex_lo2) - e->ex_env) * e->ex_g1 * 0.25f;
+                {   /* nur Obertöne, kein zweiter Grundton: Tschebyscheff-Polynome der normierten Tiefen geben die
+                       2., 3. und 4. Harmonische (Oktave, Quinte darüber, zwei Oktaven) */
+                    float x = ba_clamp(e->ex_lo2 / (1.57f * e->ex_env + 1e-4f), -1.0f, 1.0f), x2 = x * x;
+                    lo = x;
+                    h = (0.7f * (2.0f * x2 - 1.0f) + 0.55f * x * (4.0f * x2 - 3.0f) + 0.35f * (8.0f * x2 * x2 - 8.0f * x2 + 1.0f)) * e->ex_env;
+                }
                 e->ex_hp = e->ex_hpc * (e->ex_hp + h - e->ex_hpx);
                 e->ex_hpx = h;
                 e->ex_lp += (e->ex_hp - e->ex_lp) * e->ex_g2;
-                y += e->ex_lp * e->excite * 0.55f;
+                y += e->ex_lp * e->excite * 3.0f;
+                (void)lo;
             }
 #endif
             {   /* DC-Blocker */
