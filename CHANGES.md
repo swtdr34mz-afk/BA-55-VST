@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.14
 - MIDI Learn in the plugin itself: right click on a control, "MIDI Learn", move a knob on your controller - works in every DAW (Ableton too) and the Standalone; "Forget MIDI" removes it; saved with the project <!-- no-announce -->
 
 ## 1.0.13
