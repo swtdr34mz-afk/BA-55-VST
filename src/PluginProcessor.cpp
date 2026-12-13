@@ -321,6 +321,8 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     int64_t lastAt = rendered;
     for (const auto m : midi) {
         const auto msg = m.getMessage();
+        if (midiLearn.handle(msg, *this, false))   /* a learned CC comes first */
+            continue;
         const int64_t t = at(m.samplePosition);
         if (t > lastAt) { renderTo(t); lastAt = t; }
         if (msg.isNoteOn()) {
@@ -401,6 +403,7 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
 void BaProcessor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("seq", juce::Base64::toBase64(pt.seq, sizeof pt.seq));
     xml->setAttribute("name", patchName());
@@ -442,7 +445,9 @@ void BaProcessor::setStateInformation(const void *data, int sizeInBytes)
             eng->gu_style = -1;
     }
     for (auto *a : { "seq", "name", "program", "uiScale", "groove", "grooveStyle" }) xml->removeAttribute(a);
-    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    auto mlState = juce::ValueTree::fromXml(*xml);
+    midiLearn.load(mlState, *this);
+    apvts.replaceState(mlState);
 }
 
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new BaProcessor(); }

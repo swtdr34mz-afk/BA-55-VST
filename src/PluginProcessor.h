@@ -13,12 +13,15 @@
 #include <memory>
 #include <vector>
 #include "Params.h"
+#include "SwtdMidiLearn.h"
 #include "Resampler.h"
 #include "LxrGroove.h"
 
-class BaProcessor : public juce::AudioProcessor
+class BaProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     float engineBpm() const { return ba_bpm(eng.get()); }   /* (tests: the sequencer's tempo right now) */
     BaProcessor();
     ~BaProcessor() override = default;

@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- MIDI Learn in the plugin itself: right click on a control, "MIDI Learn", move a knob on your controller - works in every DAW (Ableton too) and the Standalone; "Forget MIDI" removes it; saved with the project <!-- no-announce -->
 
 ## 1.0.13
 - Timing: sequencer notes now sit on the DAW's grid (they landed about 1 ms late: the reported latency missed part of the resampler, and the amp took ~1 ms to open)
