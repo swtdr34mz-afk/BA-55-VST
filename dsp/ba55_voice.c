@@ -334,7 +334,9 @@ static void voice_render(ba_engine *e, float *out, int n)
                 float od = ba_soft(y * drv_g * 2.2f + 0.15f) - ba_soft(0.15f);
 #ifdef BA_EXTERNAL_DRUMS
                 const float dp = drv * 0.3f;   /* (Plugin: nach dem Filter nur noch ein Teil - der Rest sitzt davor) */
-                y = y * (1.0f - dp) + od * dp * 0.62f;
+                y = (y * (1.0f - dp) + od * dp * 0.62f)   /* (und so laut wie vorher - nur oben am RESONANCE-Regler
+                                                              nicht, dort ist sie schon lauter) */
+                    * (1.0f + 0.25f * drv * (1.0f - ba_clamp((res - 0.84f) / 0.16f, 0.0f, 1.0f)));
 #else
                 y = y * (1.0f - drv) + od * drv * 0.62f;
 #endif

@@ -523,6 +523,22 @@ int main()
         BaProcessor proc;
         { auto a = std::make_unique<BaEditor>(proc); check(toggleDrawn(*a), "toggles: drawn in the first window"); }
         { auto b = std::make_unique<BaEditor>(proc); check(toggleDrawn(*b), "toggles: still drawn after the window closed and opened again"); }
+        {   /* the WAVE switch: a click on a printed shape picks it, a click on the lever moves it one step (the middle,
+               SAW, was a thin strip hard to hit, the shapes did nothing) */
+            auto w = std::make_unique<BaEditor>(proc);
+            ba_ui::Toggle *wave = nullptr;
+            for (auto *c : w->getPanel().getChildren()) if (auto *tg = dynamic_cast<ba_ui::Toggle *>(c)) { wave = tg; break; }
+            const juce::Point<float> mid((float)wave->getWidth() * 0.5f, (float)wave->getHeight() * 0.5f);
+            auto click = [&](float dx, float dy) { const auto q = mid + juce::Point<float>(dx, dy);
+                                                   if (wave->hitTest((int)q.x, (int)q.y)) mouseOn(*wave, q, q); };
+            click(-60.0f, 40.0f);  const float tri = proc.value(P_WAVE);
+            click(-60.0f, -40.0f); const float sqr = proc.value(P_WAVE);
+            click(-60.0f, 0.0f);   const float saw = proc.value(P_WAVE);
+            click(0.0f, 25.0f);    const float down = proc.value(P_WAVE);
+            click(0.0f, -25.0f);   const float up = proc.value(P_WAVE);
+            check(tri < 0.5f && sqr > 1.5f && std::abs(saw - 1.0f) < 0.5f, "WAVE: a click on a shape picks it");
+            check(down < 0.5f && std::abs(up - 1.0f) < 0.5f, "WAVE: a click on the lever moves it one step");
+        }
         /* the STUDIO's groove buttons: > the next style, CLEAR every hit out */
         BaEditor ed(proc);
         auto *st = ed.getPanel().getStudio();
@@ -556,6 +572,37 @@ int main()
         const double s0 = squelchShare(0.0f), s1 = squelchShare(127.0f);
         std::printf("    squelch: DRIVE 0 %.2f, full %.2f\n", s0, s1);
         check(s1 > s0 * 0.9, "DRIVE: the resonance stays when driven");
+    }
+    {
+        /* a groove built by hand with the pattern 16 steps long (LAST): only what was built plays - the style's old
+           second bar came after it every other bar */
+        static ba_engine e; static ba_patch p; ba_groove g;
+        ba_patch_init(&p); ba_preset(&p, 0);
+        for (int v = 0; v < 128; ++v) { p.p[P_LAST] = (uint8_t)v; ba_init(&e, 44100.0f, &p); if (ba_seq_len(&e) == 16) break; }
+        ba_groove_init(&g); g.on = 1; g.style = 1; g.var = 0; ba_groove_use(&e, &g);
+        static int hits[5]; hits[0] = hits[1] = hits[2] = hits[3] = hits[4] = 0;
+        e.drum_hit = [](void *, int lane, float, int) { hits[lane]++; };
+        e.drum_render = [](void *, float *, float *, int) {};
+        for (int l = 0; l < 5; ++l) for (int i = 0; i < 16; ++i) ba_groove_user_set(&e, l, i, '.');
+        ba_groove_user_set(&e, 0, 0, 'x');
+        ba_play(&e, 1);
+        float L[256], R[256];
+        for (long t = 0; t < (long)(44100 * 60.0 / ba_bpm(&e) * 16) - 2000; t += 256) ba_render(&e, L, R, 256);   /* 4 bars */
+        check(e.drum_render && hits[0] == 4 && hits[1] + hits[2] + hits[3] + hits[4] == 0, "STUDIO groove: built with LAST 16, nothing of the old pattern plays");
+    }
+    {
+        /* DRIVE: the driven sound as loud as before the resonance fix (it came out ~1.4 dB weaker) */
+        auto rms = [](int drive) {
+            static ba_engine e; static ba_patch p;
+            ba_patch_init(&p); ba_preset(&p, 0); p.p[P_RESON] = 100; p.p[P_DRIVE] = (uint8_t)drive; ba_init(&e, 44100.0f, &p);
+            e.drum_hit = [](void *, int, float, int) {}; e.drum_render = [](void *, float *, float *, int) {};
+            ba_play(&e, 1); float L[256], R[256]; double s = 0;
+            for (int b = 0; b < 44100 * 3 / 256; ++b) { ba_render(&e, L, R, 256); for (float x : L) s += (double)x * x; }
+            return 10.0 * std::log10(s);
+        };
+        const double d = rms(126) - rms(0);
+        std::printf("    DRIVE full: %+.1f dB\n", d);
+        check(d > 4.2, "DRIVE: driven not weaker than before");
     }
     {
         /* ear guard: the shrillest setting (noise, cutoff, resonance and drive all the way up) - the part above ~5 kHz
