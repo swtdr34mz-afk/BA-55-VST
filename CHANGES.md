@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: MIDI Learn now writes clean automation (no host calls from the audio thread). <!-- no-announce -->
 
 ## 1.0.18
 - STUDIO groove: a groove built by hand now plays exactly what you see - with the pattern shorter than 32 steps (LAST), the style's old second bar no longer sneaks in every other bar
