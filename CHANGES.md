@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.20
 - SHIFT + TRANSP: the BACK/NOTE knob now turns along while you transpose the pattern (it stood still)
 
 ## 1.0.19
