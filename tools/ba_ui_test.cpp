@@ -538,6 +538,13 @@ int main()
             click(0.0f, -25.0f);   const float up = proc.value(P_WAVE);
             check(tri < 0.5f && sqr > 1.5f && std::abs(saw - 1.0f) < 0.5f, "WAVE: a click on a shape picks it");
             check(down < 0.5f && std::abs(up - 1.0f) < 0.5f, "WAVE: a click on the lever moves it one step");
+            int stuck = 0;                                 /* (clicks on the lever where it stands, many times: it always moves) */
+            for (int i = 0; i < 12; ++i) {
+                const float w0 = proc.value(P_WAVE);
+                click(0.0f, w0 > 1.5f ? -25.0f : w0 < 0.5f ? 25.0f : (i % 2 ? 25.0f : -25.0f));
+                if (std::abs(proc.value(P_WAVE) - w0) < 0.5f) ++stuck;
+            }
+            check(stuck == 0, "WAVE: clicking the lever where it stands never gets it stuck");
         }
         /* the STUDIO's groove buttons: > the next style, CLEAR every hit out */
         BaEditor ed(proc);
