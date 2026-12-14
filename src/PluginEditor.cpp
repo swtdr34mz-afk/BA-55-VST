@@ -1105,6 +1105,7 @@ void Panel::editSel(std::function<void(ba_step &)> f)
 
 void Panel::setMode(Mode m)
 {
+    if (m == TRANSP && mode != TRANSP) transp = 0;           /* (the knob starts in the middle each time) */
     mode = m;
     switch (m) {
     case NORMAL: message("STEPS: CLICK ON/OFF/CHOOSE", "---"); break;
@@ -1275,6 +1276,7 @@ void Panel::turnBack(int n)
     case PLAYMODE: stepParam(P_PMODE); return;
     case TRANSP:
         for (auto &s : pt.seq) s.note = (uint8_t)juce::jlimit(12, 108, s.note + n);
+        transp = juce::jlimit(-24, 24, transp + n);        /* (for the knob: how far it went, two octaves either way) */
         message(juce::String("PATTERN ") + (n > 0 ? "UP" : "DOWN"), n > 0 ? "UP" : "DN");
         return;
     case SCALE: stepParam(P_SCALE); return;
@@ -1320,7 +1322,7 @@ float Panel::encPosition(int k)
     case PENV: return s ? BA_PE_DEPTH(s->pe) / 9.0f : 0.5f;
     case LAST: return nrm(P_LAST);
     case PLAYMODE: return nrm(P_PMODE);
-    case TRANSP: return 0.5f;
+    case TRANSP: return 0.5f + (float)transp / 48.0f;
     case SCALE: return nrm(P_SCALE);
     case ARP: return nrm(P_ADIR);
     case LFO: return nrm(P_LSHAPE);

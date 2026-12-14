@@ -190,6 +190,7 @@ public:
     Mode mode = NORMAL;
     Encoder *enc[2] = { nullptr, nullptr };
     float encPosition(int k);
+    int transp = 0;                      /* TRANSP: semitones moved since the mode was picked */
     bool shift = false, rec = false;
     int page = 0, selected = -1;                 /* the bar shown (0..3), the step chosen (0..63) */
     juce::uint32 blink = 0;
