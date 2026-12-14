@@ -538,6 +538,20 @@ int main()
         check(!any && proc.grooveEdited(), "STUDIO groove: CLEAR takes every hit out");
     }
     {
+        /* the knobs' line follows a turn by MIDI smoothly: never back (it jumped a seventh of a turn just below every
+           lobe's end - a knob mapped to a controller twitched backwards now and then) */
+        float worst = 0.0f, last = ba_ui::knobLineAngle(-2.6f);
+        bool forward = true;
+        for (int cc = 1; cc <= 127 * 8; ++cc) {
+            const float rot = -2.6f + 5.2f * (float)cc / (127.0f * 8.0f), a = ba_ui::knobLineAngle(rot);
+            worst = std::max(worst, std::abs(a - rot));
+            if (a < last - 1e-4f) forward = false;
+            last = a;
+        }
+        std::printf("    knob line: worst %.4f rad off\n", worst);
+        check(forward && worst < 0.02f, "knobs: the line turns with the value, never back");
+    }
+    {
         /* DRIVE keeps the resonance (it squashed the peak: the overdrive sat only after the filter) */
         const double s0 = squelchShare(0.0f), s1 = squelchShare(127.0f);
         std::printf("    squelch: DRIVE 0 %.2f, full %.2f\n", s0, s1);

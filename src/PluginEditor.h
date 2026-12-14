@@ -52,6 +52,7 @@ protected:
 
 /* the glossy black seven-lobed knob, lit by the lamp (top left); its body turns with its value */
 void paintKnob(juce::Graphics &g, juce::Point<float> c, float d, float angle, juce::uint32 variant);
+float knobLineAngle(float rot);   /* where the knob's line is drawn for a turn (radians): always within half a step */
 
 class Knob : public Control
 {

@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Knobs turned by a MIDI controller no longer twitch backwards now and then (a rounding slip in drawing the line, just below each lobe of the knob)
 
 ## 1.0.16
 - The WAVE and LP/BP switches could vanish for good (closing and opening the window quickly, e.g. minimising the DAW) and then felt stuck - they are always drawn now

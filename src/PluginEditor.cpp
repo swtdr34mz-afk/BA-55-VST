@@ -373,6 +373,15 @@ float pixelsPerUnit(juce::Graphics &g)
 }
 } // namespace
 
+float ba_ui::knobLineAngle(float rot)
+{
+    const float period = 2.0f * PI / 7.0f;
+    const int STEPS = 36;
+    float m = std::fmod(rot, period);
+    if (m < 0) m += period;
+    const int qi = juce::roundToInt(m / period * STEPS);
+    return rot - m + (float)qi * period / (float)STEPS;
+}
 void ba_ui::paintKnob(juce::Graphics &g, P2 c, float d, float angle, juce::uint32 v)
 {
     const float R = d * 0.5f;
@@ -381,15 +390,18 @@ void ba_ui::paintKnob(juce::Graphics &g, P2 c, float d, float angle, juce::uint3
     const int STEPS = 36;
     float m = std::fmod(rot, period);
     if (m < 0) m += period;
-    const int q = juce::roundToInt(m / period * STEPS) % STEPS;
-    const float qrot = (float)q * period / (float)STEPS;
+    const int qi = juce::roundToInt(m / period * STEPS);     /* (0..STEPS: at the top end it is the next lobe's 0) */
+    const int q = qi % STEPS;
+    const float qrot = (float)qi * period / (float)STEPS;    /* (qi, not q: with q the line jumped a seventh of a turn back
+                                                                just below every lobe's end - a knob turned by MIDI landed
+                                                                there now and then and twitched backwards) */
     const float px = pixelsPerUnit(g);
     const juce::Image pic = knobPicture(d, px, q);
     const float S = d * 1.32f + 18.0f;
     g.setImageResamplingQuality(juce::Graphics::mediumResamplingQuality);
     g.drawImage(pic, juce::Rectangle<float>(c.x - S * 0.5f, c.y - S * 0.5f, S, S));
     /* the line lies on the flat top (0.47 R up: seen that much higher); the dot on the skirt below it */
-    const float ar = rot - m + qrot;                          /* (the picture's own angle: the line sits on its lobe) */
+    const float ar = rot - m + qrot;                          /* (= knobLineAngle(rot)) */                          /* (the picture's own angle: the line sits on its lobe) */
     const float sx = std::sin(ar), sy = -std::cos(ar);
     const float lift = TILT * 0.52f * R, liftS = TILT * 0.12f * R;
     float wear = hashF(v + 5u);
