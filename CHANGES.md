@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.21
 - WAVE switch: no longer gets stuck - clicking the lever at the top or bottom now flicks it back toward the middle
 
 ## 1.0.20
