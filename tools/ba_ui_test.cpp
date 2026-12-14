@@ -815,6 +815,34 @@ int main()
         pn.turnSelect(-20);
         check(proc.patch().seq[5].gate == 0, "panel: SELECT/GATE all the way down: the step is off");
     }
+    {
+        /* SHIFT functions: whenever turning SELECT/GATE or BACK/NOTE changes something, the knob turns with it
+           (SHIFT + TRANSP moved the pattern but the knob stood still) */
+        BaProcessor proc;
+        BaEditor ed(proc);
+        auto &pn = ed.getPanel();
+        auto snap = [&] { std::vector<float> v((size_t)ba::NPARAM + sizeof(ba_patch));
+                          for (int p = 0; p < ba::NPARAM; ++p) v[(size_t)p] = proc.value(p);
+                          const auto *b = (const uint8_t *)&proc.patch();
+                          for (size_t i = 0; i < sizeof(ba_patch); ++i) v[(size_t)ba::NPARAM + i] = b[i];
+                          return v; };
+        int bad = 0;
+        for (int fn = 0; fn < 11; ++fn)                    /* (the functions with a setting; CLEAR..PATTERN act on press) */
+            for (int sel = 0; sel < 2; ++sel)
+                for (int k = 0; k < 2; ++k)
+                    for (int dir = -1; dir <= 1; dir += 2) {
+                        pn.pressShift(); pn.pressStep(fn);
+                        if (sel) pn.pressStep(4, true);
+                        const auto s0 = snap(); const float p0 = pn.encPosition(k);
+                        if (k == 0) pn.turnSelect(dir); else pn.turnBack(dir);
+                        if (snap() != s0 && std::abs(pn.encPosition(k) - p0) < 1e-4f) {
+                            std::printf("    knob stands still: %s, step %s, %s %+d\n", std::to_string(fn).c_str(), sel ? "chosen" : "none", k ? "BACK/NOTE" : "SELECT/GATE", dir);
+                            ++bad;
+                        }
+                        pn.pressShift(); pn.pressShift();      /* (back to the steps) */
+                    }
+        check(bad == 0, "panel: SHIFT functions - the knob turns whenever turning it changes something");
+    }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }
