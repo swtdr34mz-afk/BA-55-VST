@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- WAVE switch: no longer gets stuck - clicking the lever at the top or bottom now flicks it back toward the middle
 
 ## 1.0.20
 - SHIFT + TRANSP: the BACK/NOTE knob now turns along while you transpose the pattern (it stood still)

@@ -566,8 +566,13 @@ void Toggle::mouseDown(const juce::MouseEvent &e)
     if (ways != 3) { setPosition(position() == 0 ? 1 : 0); return; }
     if (dx < -34.0f)                             /* on a printed shape: that wave */
         setPosition(dy < -20.0f ? 0 : dy > 20.0f ? 2 : 1);
-    else                                         /* on the switch: one step up or down, like flicking the lever */
-        setPosition(juce::jlimit(0, 2, position() + (dy < 0.0f ? -1 : 1)));
+    else {                                       /* on the switch: one step up or down, like flicking the lever -
+                                                    at an end it goes back (it got stuck when the lever itself was
+                                                    clicked, which sits on that side) */
+        int d = dy < 0.0f ? -1 : 1;
+        if (position() + d < 0 || position() + d > 2) d = -d;
+        setPosition(position() + d);
+    }
 }
 
 /* ------------------------------------------------------------------------------------------- pads --- */
