@@ -17,7 +17,10 @@ int main(int argc, char **argv)
         BaProcessor proc;
         proc.setCurrentProgram(prog);
         if (argc > 4) { proc.setValue(ba::G_ON, 1.0f); proc.setValue(ba::G_STYLE, juce::String(argv[4]).getFloatValue());
-                      if (auto *d = std::getenv("BA_DRUMS")) proc.setValue(ba::G_DRUMS, (float)std::atof(d)); }   /* (BA_DRUMS=0: the drums silent) */
+                      if (auto *d = std::getenv("BA_DRUMS")) proc.setValue(ba::G_DRUMS, (float)std::atof(d)); }
+    if (auto *s = std::getenv("BA_SET")) {   /* (BA_SET="param=value,...": any knob) */
+        for (auto &kv : juce::StringArray::fromTokens(s, ",", "")) proc.setValue(kv.upToFirstOccurrenceOf("=", false, false).getIntValue(), kv.fromFirstOccurrenceOf("=", false, false).getFloatValue());
+    }   /* (BA_DRUMS=0: the drums silent) */
         proc.prepareToPlay(44100.0, 512);
         proc.play();
         const int blocks = (int)(scale * 44100.0f / 512.0f);

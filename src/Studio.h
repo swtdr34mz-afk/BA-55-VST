@@ -33,6 +33,7 @@ public:
     juce::Point<float> buttonPoint(int b) const;
     juce::Point<float> groovePoint(int drum, int step) const;
     juce::Point<float> grooveResetPoint() const;
+    juce::Point<float> grooveButtonPoint(int b) const;   /* 0 <, 1 >, 2 ON, 3 CLEAR, 4 RESET */
     enum { L_ACC, L_SLD, L_GATE, L_MOD, L_PENV, L_PROB, NLANES };
     enum { B_CLEAR, B_RANDOM, B_LEFT, B_RIGHT, B_OCTDN, B_OCTUP, B_DOUBLE, B_PANEL, NB };
 

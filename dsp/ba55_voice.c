@@ -315,7 +315,12 @@ static void voice_render(ba_engine *e, float *out, int n)
                 {   /* nur ganz oben am RESONANCE-Regler (ab ~85 %) arbeitet das Filter leiser, damit die Resonanz
                        steigen kann - darunter klingt alles wie bisher (auch alle Presets); mäßig, gehörschonend */
                     float xr = ba_clamp((res - 0.84f) / 0.16f, 0.0f, 1.0f), sin = 1.0f - 0.7f * xr * xr;
-                    y = svf_run(&e->vcf, (v * mixg * comp * 1.4f) * sin + 1e-9f, g, r, e->bp) * ((1.0f - 0.25f * xr) / sin);
+                    float xin = (v * mixg * comp * 1.4f) * sin;
+                    if (drv > 0.002f)   /* (DRIVE zur Hälfte vor dem Filter: die Resonanz entsteht nach der Verzerrung und
+                                           bleibt - danach hatte die Sättigung den Peak plattgedrückt) */
+                        { const float G = 1.0f + drv_g * 0.6f;   /* (auf gleiche Höhe zurück: lauter ins Filter würde seine Sättigung den Peak wieder plätten) */
+                          xin = xin * (1.0f - drv) + ba_soft(xin * G) / ba_soft(G) * drv; }
+                    y = svf_run(&e->vcf, xin + 1e-9f, g, r, e->bp) * ((1.0f - 0.25f * xr) / sin);
                 }
 #else
                 y = svf_run(&e->vcf, v * mixg * comp * 1.4f + 1e-9f, g, r, e->bp);
@@ -327,7 +332,12 @@ static void voice_render(ba_engine *e, float *out, int n)
                 y = hb_push(e, ya, y);
             if (drv > 0.002f) {          /* OVERDRIVE: vom trockenen Klang zur Übersteuerung überblenden */
                 float od = ba_soft(y * drv_g * 2.2f + 0.15f) - ba_soft(0.15f);
+#ifdef BA_EXTERNAL_DRUMS
+                const float dp = drv * 0.3f;   /* (Plugin: nach dem Filter nur noch ein Teil - der Rest sitzt davor) */
+                y = y * (1.0f - dp) + od * dp * 0.62f;
+#else
                 y = y * (1.0f - drv) + od * drv * 0.62f;
+#endif
             }
             amp = e->venv * amp_base;
             y *= amp;
