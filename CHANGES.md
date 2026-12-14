@@ -1,6 +1,9 @@
 # Changes
 
 ## Unreleased
+- The WAVE and LP/BP switches could vanish for good (closing and opening the window quickly, e.g. minimising the DAW) and then felt stuck - they are always drawn now
+- DRIVE no longer squashes the resonance: half of it now drives the filter's input, so the squelch stays and bites
+- STUDIO groove: < > picks the style, GROOVE ON/OFF, CLEAR GROOVE takes every hit out; accents and ghost notes are clearly louder and quieter now
 
 ## 1.0.15
 - Windows: the download is the VST3 plugin only, no separate standalone app any more <!-- no-announce -->

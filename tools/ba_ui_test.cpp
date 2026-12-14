@@ -150,6 +150,43 @@ static double onsetMs(double fs, int bs, int step)
     return (first - (step * 0.125 * fs + proc.getLatencySamples())) * 1000.0 / fs;
 }
 
+
+/* the resonance's share of the spectrum (300 Hz - 6 kHz, the strongest peak +- 1/6 octave), averaged over a pattern
+   with RESONANCE high and DRIVE at d */
+static double squelchShare(float drive)
+{
+    BaProcessor proc;
+    proc.setCurrentProgram(0);
+    proc.setValue(P_RESON, 120.0f);
+    proc.setValue(P_DRIVE, drive);
+    proc.setRateAndBufferSizeDetails(44100.0, 512);
+    proc.prepareToPlay(44100.0, 512);
+    proc.play();
+    juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer midi;
+    std::vector<float> x;
+    for (int b = 0; b < 44100 * 3 / 512; ++b) { buf.clear(); proc.processBlock(buf, midi); for (int i = 0; i < 512; ++i) x.push_back(buf.getSample(0, i)); }
+    const int N = 1024;
+    double sum = 0.0; int n = 0;
+    for (size_t s = 44100; s + N < x.size(); s += N * 4) {
+        std::vector<double> pw(N / 2, 0.0);
+        for (int k = 7; k < 140; ++k) {   /* (300 Hz .. 6 kHz) */
+            double re = 0, im = 0;
+            for (int i = 0; i < N; ++i) {
+                const double w = 0.5 - 0.5 * std::cos(2.0 * 3.141592653589793 * i / N), a = 2.0 * 3.141592653589793 * k * i / N;
+                re += x[s + (size_t)i] * w * std::cos(a); im -= x[s + (size_t)i] * w * std::sin(a);
+            }
+            pw[(size_t)k] = re * re + im * im;
+        }
+        int kp = 7; double tot = 0;
+        for (int k = 7; k < 140; ++k) { tot += pw[(size_t)k]; if (pw[(size_t)k] > pw[(size_t)kp]) kp = k; }
+        if (tot < 1e-9) continue;
+        double near = 0;
+        for (int k = 7; k < 140; ++k) if (k > kp / 1.12 && k < kp * 1.12) near += pw[(size_t)k];
+        sum += near / tot; ++n;
+    }
+    return n ? sum / n : 0.0;
+}
+
 static float run(BaProcessor &p, int blocks, int n = 512, Head *h = nullptr, double fs = 48000.0, bool *bad = nullptr)
 {
     juce::AudioBuffer<float> buf(2, n);
@@ -469,6 +506,42 @@ int main()
             pk = std::max(pk, buf.getMagnitude(0, 512));
         }
         check(pk > 0.05f, "SEQ off: a MIDI note plays the voice");
+    }
+    {
+        /* the toggles (WAVE, LP/BP) always drawn - they vanished for good when the window closed and opened again
+           before their pictures were made (minimising the DAW), until the DAW restarted */
+        auto toggleDrawn = [](BaEditor &ed) {
+            int drawn = 0, n = 0;
+            for (auto *c : ed.getPanel().getChildren())
+                if (auto *tg = dynamic_cast<ba_ui::Toggle *>(c)) {
+                    ++n;
+                    auto im = tg->createComponentSnapshot(tg->getLocalBounds(), true, 1.0f);
+                    if (im.getPixelAt(im.getWidth() / 2, im.getHeight() / 2).getAlpha() > 0) ++drawn;
+                }
+            return n > 0 && drawn == n;
+        };
+        BaProcessor proc;
+        { auto a = std::make_unique<BaEditor>(proc); check(toggleDrawn(*a), "toggles: drawn in the first window"); }
+        { auto b = std::make_unique<BaEditor>(proc); check(toggleDrawn(*b), "toggles: still drawn after the window closed and opened again"); }
+        /* the STUDIO's groove buttons: > the next style, CLEAR every hit out */
+        BaEditor ed(proc);
+        auto *st = ed.getPanel().getStudio();
+        ed.getPanel().showStudio(true);
+        proc.setValue(ba::G_STYLE, 0.0f);
+        const auto nx = st->grooveButtonPoint(1);
+        mouseOn(*st, nx, nx);
+        check(juce::roundToInt(proc.value(ba::G_STYLE)) == 1, "STUDIO groove: > picks the next style");
+        const auto cl = st->grooveButtonPoint(3);
+        mouseOn(*st, cl, cl);
+        bool any = false;
+        for (int l = 0; l < 5; ++l) for (int i = 0; i < 32; ++i) any = any || proc.grooveHit(l, i) != 0;
+        check(!any && proc.grooveEdited(), "STUDIO groove: CLEAR takes every hit out");
+    }
+    {
+        /* DRIVE keeps the resonance (it squashed the peak: the overdrive sat only after the filter) */
+        const double s0 = squelchShare(0.0f), s1 = squelchShare(127.0f);
+        std::printf("    squelch: DRIVE 0 %.2f, full %.2f\n", s0, s1);
+        check(s1 > s0 * 0.9, "DRIVE: the resonance stays when driven");
     }
     {
         /* ear guard: the shrillest setting (noise, cutoff, resonance and drive all the way up) - the part above ~5 kHz

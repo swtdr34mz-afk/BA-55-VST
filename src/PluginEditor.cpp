@@ -299,7 +299,16 @@ std::map<juce::String, juce::Image> &pictureCache() { static std::map<juce::Stri
    them when they are there */
 static juce::ThreadPool *pool = nullptr;      /* (made with the first window, ended with the last: no threads in statics) */
 static juce::ThreadPool &picturePool() { if (pool == nullptr) pool = new juce::ThreadPool(2); return *pool; }
-void releasePool() { if (pool != nullptr) { pool->removeAllJobs(true, 10000); delete pool; pool = nullptr; } }
+static juce::CriticalSection &toggleLock() { static juce::CriticalSection c; return c; }
+static std::set<juce::String> &togglesQueued() { static std::set<juce::String> s; return s; }
+void releasePool()
+{
+    if (pool != nullptr) { pool->removeAllJobs(true, 10000); delete pool; pool = nullptr; }
+    /* (jobs not run yet are gone with the pool: the toggles queue theirs again with the next window - they vanished
+       for good after the window was closed and opened quickly, e.g. on minimising the DAW) */
+    const juce::ScopedLock sl(toggleLock());
+    togglesQueued().clear();
+}
 static juce::Image *backgroundCache = nullptr;
 static std::atomic<bool> backgroundReady{ false }, backgroundStarted{ false };
 static std::atomic<int> &pictureGeneration() { static std::atomic<int> g{ 0 }; return g; }
@@ -503,8 +512,8 @@ void Toggle::paint(juce::Graphics &g)
     const float u = 4.4f, px = pixelsPerUnit(g);
     const int q = juce::jmax(1, (int)std::lround(u * px * 256.0f));
     const int pos = position(), var = (int)(variant % 3u);
-    static juce::CriticalSection lock;
-    static std::set<juce::String> queued;
+    auto &lock = toggleLock();
+    auto &queued = togglesQueued();
     auto key = [&](int p) { return "t/" + juce::String(q) + "/" + juce::String(p) + "/" + juce::String(ways) + "/" + juce::String(var); };
     juce::Image pic;
     {
@@ -512,21 +521,26 @@ void Toggle::paint(juce::Graphics &g)
         auto &cache = pictureCache();
         auto it = cache.find(key(pos));
         if (it != cache.end()) pic = it->second;
-        else for (int p = 0; p < ways && !pic.isValid(); ++p) { auto j = cache.find(key(p)); if (j != cache.end()) pic = j->second; }
         const juce::String base = key(-1);
         if (!queued.count(base)) {
             queued.insert(base);
             for (int p = 0; p < ways; ++p) {
                 const juce::String k = key(p);
+                if (cache.count(k)) continue;
                 const int w = ways, qq = q, vv = var;
                 picturePool().addJob([k, p, w, qq, vv] {
                     auto im = tg::renderToggle((float)qq / 256.0f, p, w, vv, FACE);
-                    const juce::ScopedLock sl2(lock);
+                    const juce::ScopedLock sl2(toggleLock());
                     pictureCache()[k] = im;
                     pictureGeneration().fetch_add(1);
                 });
             }
         }
+    }
+    if (!pic.isValid()) {   /* (its position not made yet: made now - a switch always shows where it is) */
+        pic = tg::renderToggle((float)q / 256.0f, pos, ways, var, FACE);
+        const juce::ScopedLock sl(lock);
+        pictureCache()[key(pos)] = pic;
     }
     if (!pic.isValid()) return;
     auto c = getLocalBounds().toFloat().getCentre();

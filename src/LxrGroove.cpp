@@ -99,7 +99,7 @@ void LxrGroove::applyKit(bool all)
         for (int v = 0; v < 6; ++v) {
             /* velocity: the voice's level (ghost notes quieter, accents louder); the LFOs on but silent */
             lxr_velocity_target(v, PAR_VOL1 + v);
-            lxr_param(PAR_VELO_MOD_AMT_1 + v, 90);
+            lxr_param(PAR_VELO_MOD_AMT_1 + v, 127);   /* (ghost, normal and accent clearly apart) */
             lxr_lfo_target(v, PAR_VOL1 + v);
             lxr_param(PAR_AMOUNT_LFO1 + v, 0);
         }
@@ -168,7 +168,7 @@ void LxrGroove::applyKit(bool all)
 void LxrGroove::hit(void *self, int lane, float vel, int extra)
 {
     auto *g = static_cast<LxrGroove *>(self);
-    const int v = std::max(1, std::min(127, (int)std::lround(vel * 127.0f)));
+    const int v = std::max(1, std::min(127, (int)std::lround(std::pow(vel, 1.5f) * 127.0f)));   /* (ghost -14 dB, accent +3.7 dB) */
     const int at = g->eng ? std::max(0, g->eng->drum_at) : 0;     /* (where in this block the step falls) */
     switch (lane) {
     case 0: g->pending.push_back({ 0, v, 60, at }); break;
