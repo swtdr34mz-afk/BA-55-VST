@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.17
 - Knobs turned by a MIDI controller no longer twitch backwards now and then (a rounding slip in drawing the line, just below each lobe of the knob)
 
 ## 1.0.16
