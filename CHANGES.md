@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.18
 - STUDIO groove: a groove built by hand now plays exactly what you see - with the pattern shorter than 32 steps (LAST), the style's old second bar no longer sneaks in every other bar
 - WAVE switch: click a printed shape to pick that wave, a click on the switch moves it one step - the middle (SAW) was hard to hit and the shapes did nothing
 - DRIVE: the driven sound is as loud and full as before 1.0.16 again (it came out about 1.4 dB weaker), the resonance still stays
