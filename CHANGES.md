@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Knobs no longer flick backwards for a moment while turning (seen with MIDI controllers); the sound was never affected
 
 ## 1.0.16
 - The WAVE and LP/BP switches could vanish for good (closing and opening the window quickly, e.g. minimising the DAW) and then felt stuck - they are always drawn now
