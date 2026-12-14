@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: MIDI Learn now writes clean automation (no host calls from the audio thread). <!-- no-announce -->
 
 ## 1.0.17
 - Knobs turned by a MIDI controller no longer twitch backwards now and then (a rounding slip in drawing the line, just below each lobe of the knob)
