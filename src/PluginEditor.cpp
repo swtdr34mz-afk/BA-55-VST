@@ -562,9 +562,12 @@ void Toggle::paint(juce::Graphics &g)
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {
     if (hostMenu(e)) return;
-    float y = (e.position.y - ((float)getHeight() * 0.5f - 36.0f)) / 72.0f;
-    if (ways == 3) setPosition(y < 0.36f ? 0 : y > 0.64f ? 2 : 1);
-    else setPosition(position() == 0 ? 1 : 0);
+    const float dx = e.position.x - (float)getWidth() * 0.5f, dy = e.position.y - (float)getHeight() * 0.5f;
+    if (ways != 3) { setPosition(position() == 0 ? 1 : 0); return; }
+    if (dx < -34.0f)                             /* on a printed shape: that wave */
+        setPosition(dy < -20.0f ? 0 : dy > 20.0f ? 2 : 1);
+    else                                         /* on the switch: one step up or down, like flicking the lever */
+        setPosition(juce::jlimit(0, 2, position() + (dy < 0.0f ? -1 : 1)));
 }
 
 /* ------------------------------------------------------------------------------------------- pads --- */

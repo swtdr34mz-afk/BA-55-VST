@@ -169,6 +169,13 @@ int ba_groove_step(const ba_engine *e) { return e->running && e->gv && e->gv->on
  *      Einschalten genau im Takt einsteigt; gespielt wird nur, wenn er an ist ---- */
 static void groove_step(ba_engine *e, int off)
 {
+#ifdef BA_EXTERNAL_DRUMS
+    /* (Plugin: ein selbst gebauter Groove läuft so lang wie das Pattern (LAST), wenn das kürzer ist - es spielt, was
+       man sieht; sonst kam nach dem eigenen Takt noch der alte zweite Takt des Styles) */
+    if (e->gu_style == grv_style(e) && ba_seq_len(e) < 32)
+        e->g_step = (e->g_step + 1) % ba_seq_len(e);
+    else
+#endif
     e->g_step = (e->g_step + 1) & 31;
     if (!(e->gv && e->gv->on))
         return;

@@ -100,7 +100,13 @@ public:
     Toggle(Panel &p, int param, int ways, juce::uint32 variant) : Control(p, param), ways(ways), variant(variant) {}
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
-    bool hitTest(int x, int y) override { return std::abs(x - getWidth() / 2) < 22 && std::abs(y - getHeight() / 2) < 36; }
+    /* the switch itself, and the names printed beside it (WAVE: the shapes on the left, LP/BP: on the right) */
+    bool hitTest(int x, int y) override
+    {
+        const int dx = x - getWidth() / 2, dy = y - getHeight() / 2;
+        if (std::abs(dy) > 60) return false;
+        return std::abs(dx) < 34 || (ways == 3 ? (dx < 0 && dx > -86) : (dx > 0 && dx < 86));
+    }
 private:
     int ways;
     juce::uint32 variant;
