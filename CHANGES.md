@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: with DRIVE up the RESONANCE stays audible. The driven signal used to fill the filter and the overdrive after it squared everything, so the resonance went flat (measured +2 dB at full DRIVE, now +4 to +8 dB, as without drive). The overdrive after the filter is a little gentler; the level is the same as before.
 
 ## 1.0.22
 - New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
