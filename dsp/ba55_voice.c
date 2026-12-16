@@ -337,7 +337,7 @@ static void voice_render(ba_engine *e, float *out, int n)
                 y = hb_push(e, ya, y);
             if (drv > 0.002f) {          /* OVERDRIVE: vom trockenen Klang zur Übersteuerung überblenden */
 #ifdef BA_EXTERNAL_DRUMS
-                float od = ba_soft(y * (1.0f + (drv_g - 1.0f) * 0.15f) * 2.2f + 0.15f) - ba_soft(0.15f);   /* (gentler
+                float od = ba_soft(y * (1.0f + (drv_g - 1.0f) * 0.35f) * 2.2f + 0.15f) - ba_soft(0.15f);   /* (gentler
                                    than the FM-1's: fully squared it buried the resonance under its own harmonics) */
 #else
                 float od = ba_soft(y * drv_g * 2.2f + 0.15f) - ba_soft(0.15f);
