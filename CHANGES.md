@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.23
 - Fix: with DRIVE up the RESONANCE stays audible. The driven signal used to fill the filter and press the resonance flat; it now goes in with headroom and is made up after the filter. The overdrive after the filter keeps most of its bite; the level is the same as before.
 
 ## 1.0.22
