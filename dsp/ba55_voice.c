@@ -320,7 +320,12 @@ static void voice_render(ba_engine *e, float *out, int n)
                                            bleibt - danach hatte die Sättigung den Peak plattgedrückt) */
                         { const float G = 1.0f + drv_g * 0.6f;   /* (auf gleiche Höhe zurück: lauter ins Filter würde seine Sättigung den Peak wieder plätten) */
                           xin = xin * (1.0f - drv) + ba_soft(xin * G) / ba_soft(G) * drv; }
-                    y = svf_run(&e->vcf, xin + 1e-9f, g, r, e->bp) * ((1.0f - 0.25f * xr) / sin);
+                    {   /* (driven, the wave is nearly square: far more energy at the same peak - it filled the
+                           filter's saturating states and pressed the resonance flat. So it goes in quieter and is
+                           made up after the filter: the resonance keeps its room) */
+                        const float hr = 1.0f + 1.5f * drv;
+                        y = svf_run(&e->vcf, xin / hr + 1e-9f, g, r, e->bp) * (hr / (1.0f + 0.35f * drv)) * ((1.0f - 0.25f * xr) / sin);   /* (and as loud as before) */
+                    }
                 }
 #else
                 y = svf_run(&e->vcf, v * mixg * comp * 1.4f + 1e-9f, g, r, e->bp);
@@ -331,7 +336,12 @@ static void voice_render(ba_engine *e, float *out, int n)
             if (os == 2)
                 y = hb_push(e, ya, y);
             if (drv > 0.002f) {          /* OVERDRIVE: vom trockenen Klang zur Übersteuerung überblenden */
+#ifdef BA_EXTERNAL_DRUMS
+                float od = ba_soft(y * (1.0f + (drv_g - 1.0f) * 0.35f) * 2.2f + 0.15f) - ba_soft(0.15f);   /* (gentler
+                                   than the FM-1's: fully squared it buried the resonance under its own harmonics) */
+#else
                 float od = ba_soft(y * drv_g * 2.2f + 0.15f) - ba_soft(0.15f);
+#endif
 #ifdef BA_EXTERNAL_DRUMS
                 const float dp = drv * 0.3f;   /* (Plugin: nach dem Filter nur noch ein Teil - der Rest sitzt davor) */
                 y = (y * (1.0f - dp) + od * dp * 0.62f)   /* (und so laut wie vorher - nur oben am RESONANCE-Regler
