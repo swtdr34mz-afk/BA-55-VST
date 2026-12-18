@@ -1748,6 +1748,15 @@ void BaEditor::resized()
     if (ready) proc.uiScale.store((float)getWidth() / (float)ba_ui::Panel::W);
 }
 
-juce::AudioProcessorEditor *BaProcessor::createEditor() { return new BaEditor(*this); }
+namespace { struct UiKeep {
+    juce::SharedResourcePointer<ba_ui::UiResources> r0;
+};
+
+} // namespace
+
+juce::AudioProcessorEditor *BaProcessor::createEditor() {
+    /* the drawn panel (knobs, keys, textures) kept while the plugin is loaded, not only while a window is open:
+       closing and opening the editor draws nothing again (freed with this instance, on the message thread) */
+    if (!uiKeep) uiKeep = std::make_shared<UiKeep>(); return new BaEditor(*this); }
 
 void ba_ui::waitForPictures() { while (pool != nullptr && pool->getNumJobs() > 0) juce::Thread::sleep(20); }
