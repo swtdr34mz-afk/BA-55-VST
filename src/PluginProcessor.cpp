@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (BA-55) */
 #include "PluginProcessor.h"
+#include "SwtdGesture.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -56,9 +57,9 @@ void BaProcessor::prepareToPlay(double sampleRate, int)
 void BaProcessor::setValue(int p, float v)
 {
     auto *pr = param(p);
-    pr->beginChangeGesture();
+    swtd::gestureBegin(pr);
     pr->setValueNotifyingHost(pr->convertTo0to1(juce::jlimit(ba::minOf(p), ba::maxOf(p), v)));
-    pr->endChangeGesture();
+    swtd::gestureEnd(pr);
 }
 
 /* ------------------------------------------------------------------------------------------ patches --- */

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (BA-55) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "Studio.h"
 #include "BinaryData.h"
@@ -131,8 +132,8 @@ bool Control::hostMenu(const juce::MouseEvent &e)
     swtd::MidiLearn::showMenuFor(*this, panel.proc.param(param));   /* MIDI Learn / Forget MIDI, then the host's menu */
     return true;
 }
-void Control::begin() { panel.proc.param(param)->beginChangeGesture(); panel.touched(param); }
-void Control::end() { panel.proc.param(param)->endChangeGesture(); }
+void Control::begin() { swtd::gestureBegin(panel.proc.param(param)); panel.touched(param); }
+void Control::end() { swtd::gestureEnd(panel.proc.param(param)); }
 bool Control::changed()
 {
     float v = value();
@@ -458,7 +459,7 @@ void Knob::mouseDoubleClick(const juce::MouseEvent &e)
 void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     float range = ba::maxOf(param) - ba::minOf(param);
-    float step = ba::isList(param) || param == ba::G_STYLE ? (w.deltaY > 0 ? 1.0f : -1.0f) : w.deltaY * 0.05f * range;
+    float step = ba::isList(param) || param == ba::G_STYLE ? ((float) swtd::wheelSteps(this, w)) : w.deltaY * 0.05f * range;
     begin(); setValue(value() + step); end();
 }
 
@@ -498,7 +499,7 @@ void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDet
 {
     wheelRest += w.deltaY * 8.0f;
     int n = (int)wheelRest;
-    if (n == 0 && std::abs(w.deltaY) > 0.0f) n = w.deltaY > 0 ? 1 : -1, wheelRest = 0.0f;
+    if (n == 0 && std::abs(w.deltaY) > 0.0f) n = swtd::wheelSteps(this, w), wheelRest = 0.0f;
     else wheelRest -= (float)n;
     turn(n);
 }
