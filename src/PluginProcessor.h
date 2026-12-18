@@ -20,6 +20,9 @@
 class BaProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
+public:
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     float engineBpm() const { return ba_bpm(eng.get()); }   /* (tests: the sequencer's tempo right now) */
