@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Windows: far less GPU load while the lights blink and knobs move - the panel's pictures now go to the graphics card once instead of at every redraw (could make the sound stutter at small buffers)
 
 ## 1.4
 - FX knob: its scale shows one line for each of the 12 effects (the list knobs all show their positions)
