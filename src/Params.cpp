@@ -61,7 +61,7 @@ float fromCore(int p, int byte)
 
 static juce::String ms(float m) { return m >= 1000.0f ? juce::String(m / 1000.0f, 2) + " s" : juce::String(juce::roundToInt(m)) + " ms"; }
 
-juce::String valueText(int p, float v)
+juce::String valueText(int p, float v, bool synced)
 {
     const int i = juce::roundToInt(v);
     if (p < BA_NP) {
@@ -74,7 +74,9 @@ juce::String valueText(int p, float v)
         case P_CUTOFF: { float hz = ba_cutoff_hz(i); return hz >= 1000.0f ? juce::String(hz / 1000.0f, 1) + " kHz" : juce::String(juce::roundToInt(hz)) + " Hz"; }
         case P_FDECAY: return ms(ba_fdecay_ms(i));
         case P_VREL: { float m = ba_vrel_ms(i); return m < 0.0f ? juce::String("OPEN") : ms(m); }
-        case P_LRATE: { float hz = ba_lfo_hz(i); return juce::String(hz, hz < 10.0f ? 2 : 0) + " Hz"; }
+        case P_LRATE:
+            if (synced) return juce::String(BA_SYNC_NAME[(i * (BA_NSYNC - 1) + 63) / 127]);   /* as the engine picks it */
+            { float hz = ba_lfo_hz(i); return juce::String(hz, hz < 10.0f ? 2 : 0) + " Hz"; }
         case P_GLIDE: return i == 0 ? juce::String("OFF") : ms(ba_glide_ms(i));
         case P_SHUFFLE: return juce::String(50 + juce::roundToInt((float)i / 127.0f * 25.0f)) + " %";
         case P_RVFILT: return i == 64 ? juce::String("0") : juce::String(i - 64);
