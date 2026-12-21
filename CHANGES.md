@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.5
 - Windows: far less GPU load while the lights blink and knobs move - the panel's pictures now go to the graphics card once instead of at every redraw (could make the sound stutter at small buffers)
 
 ## 1.4
