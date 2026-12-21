@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.4
 - FX knob: its scale shows one line for each of the 12 effects (the list knobs all show their positions)
 
 ## 1.3
