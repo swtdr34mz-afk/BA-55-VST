@@ -34,7 +34,7 @@ inline float minOf(int p) { return p == X_BPM ? 30.0f : 0.0f; }
 juce::String paramId(int p);
 juce::String paramName(int p);
 float defaultOf(int p);
-juce::String valueText(int p, float v);   /* as the display shows it */
+juce::String valueText(int p, float v, bool synced = false);   /* as the display shows it (synced: LFO SYNC on) */
 /* a core parameter's host value (0..127 or the entry) as the core's byte, and back */
 int toCore(int p, float v);
 float fromCore(int p, int byte);

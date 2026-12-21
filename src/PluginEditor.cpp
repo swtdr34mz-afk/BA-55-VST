@@ -1423,7 +1423,7 @@ void Panel::updateDisplays()
     juce::String l2;
     if (msgDots.isNotEmpty() && now - msgAt < 2200) l2 = msgDots;
     else if (lastTouched >= 0 && now - touchedAt < 2200) {
-        juce::String n = ba::paramName(lastTouched).toUpperCase(), v = ba::valueText(lastTouched, proc.value(lastTouched));
+        juce::String n = ba::paramName(lastTouched).toUpperCase(), v = ba::valueText(lastTouched, proc.value(lastTouched), proc.value(P_LSYNC) > 0.5f);
         l2 = n.substring(0, 19 - v.length()).paddedRight(' ', 20 - v.length()) + v;
     } else {
         l2 = juce::String("BAR ") + juce::String(page + 1) + (rec ? " REC" : "") + (proc.arpOn.load() ? " ARP" : "");
