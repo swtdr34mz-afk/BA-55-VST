@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Windows: far less GPU load while the lights blink and knobs move - the panel's pictures now go to the graphics card once instead of at every redraw (could make the sound stutter at small buffers)
 
 ## 1.3
 - Fix: knobs and the mouse wheel send the DAW one clean automation move each (no stuck touch, no jagged curve); trackpad scrolling no longer races; the phone remote keeps the order of quick moves. <!-- no-announce -->

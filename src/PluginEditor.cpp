@@ -325,6 +325,19 @@ struct KnobPictures {
     static void release() { auto *&k = get(); if (k) { delete k; k = nullptr; } }
     static juce::String key(float d, float px, int q) { return juce::String(d, 1) + "/" + juce::String(px, 2) + "/" + juce::String(q); }
 };
+/* Windows draws on the graphics card (Direct2D, JUCE 8): a picture kept in plain memory was copied up to the card
+   at every repaint - the whole case behind every blinking LED and every knob turned (high GPU load, the sound
+   stuttered at small buffers). Each picture goes up once, on the message thread, and stays there. */
+static juce::Image onCard(const juce::Image &im)
+{
+#if JUCE_WINDOWS
+    if (im.isValid() && juce::MessageManager::existsAndIsCurrentThread()
+        && dynamic_cast<juce::SoftwareImageType *>(im.getPixelData()->createType().get()) != nullptr)
+        return juce::NativeImageType().convert(im);
+#endif
+    return im;
+}
+
 constexpr int KNOB_STEPS = 36;
 juce::Image knobPicture(float d, float px, int q)
 {
@@ -335,7 +348,7 @@ juce::Image knobPicture(float d, float px, int q)
     {
         const juce::ScopedLock sl(K.lock);
         auto it = K.made.find(KnobPictures::key(d, px, q));
-        if (it != K.made.end()) return it->second;
+        if (it != K.made.end()) return it->second = onCard(it->second);
         for (int o = 1; o <= KNOB_STEPS / 2 && !found.isValid(); ++o)
             for (int sgn : { -1, 1 }) {
                 auto j = K.made.find(KnobPictures::key(d, px, ((q + sgn * o) % KNOB_STEPS + KNOB_STEPS) % KNOB_STEPS));
@@ -533,7 +546,7 @@ void Toggle::paint(juce::Graphics &g)
         const juce::ScopedLock sl(lock);
         auto &cache = pictureCache();
         auto it = cache.find(key(pos));
-        if (it != cache.end()) pic = it->second;
+        if (it != cache.end()) pic = it->second = onCard(it->second);
         const juce::String base = key(-1);
         if (!queued.count(base)) {
             queued.insert(base);
@@ -1690,6 +1703,7 @@ void Panel::paint(juce::Graphics &g)
 {
     if (!backgroundReady.load()) { g.fillAll(FACE); return; }
     g.setOpacity(1.0f);
+    *backgroundCache = onCard(*backgroundCache);
     g.drawImage(*backgroundCache, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
 }
 static void releaseBackground();
