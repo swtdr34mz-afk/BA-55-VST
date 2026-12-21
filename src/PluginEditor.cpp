@@ -846,7 +846,12 @@ Knob *Panel::knob(int param, P2 c, float d, const juce::String &label, float rin
     owned.emplace_back(k); controls.push_back(k); addAndMakeVisible(k);
     float s = d * 1.32f + 18.0f;
     k->setBounds(juce::Rectangle<float>(c.x - s * 0.5f, c.y - s * 0.5f, s, s).toNearestInt());
-    if (ring > 0.0f) scales.push_back({ c, ring, c.y > EY });
+    if (ring > 0.0f) {
+        int ticks = 11;
+        if (param >= 0 && param < BA_NP && BA_PARAMS[param].kind == MK_LIST && BA_PARAMS[param].n >= 2 && BA_PARAMS[param].n <= 24)
+            ticks = BA_PARAMS[param].n;                                  /* (a list knob: one line for each position) */
+        scales.push_back({ c, ring, c.y > EY, ticks });
+    }
     if (label.isNotEmpty()) {
         const bool strip = c.y > EY;
         float lh = strip ? 15.0f : 17.0f;
@@ -1546,7 +1551,7 @@ void Panel::paintBackground(juce::Graphics &g, const BgData &D)
     }
     /* the D.scales: a fine comb all round, longer ticks every 29 degrees */
     for (auto &s : D.scales) {
-        const int fine = s.mini ? 0 : 84, major = 11;
+        const int fine = s.mini ? 0 : 84, major = s.ticks;
         g.setColour(ink(0.6f));
         for (int i = 0; i <= fine; i++) {
             float a = -SWEEP + 2.0f * SWEEP * (float)i / (float)fine;

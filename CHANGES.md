@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- FX knob: its scale shows one line for each of the 12 effects (the list knobs all show their positions)
 
 ## 1.3
 - Fix: knobs and the mouse wheel send the DAW one clean automation move each (no stuck touch, no jagged curve); trackpad scrolling no longer races; the phone remote keeps the order of quick moves. <!-- no-announce -->

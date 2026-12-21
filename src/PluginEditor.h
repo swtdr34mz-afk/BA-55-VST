@@ -161,7 +161,7 @@ public:
 
 struct Box { juce::String name; juce::Rectangle<float> area, tab; };
 struct Print { juce::String text; juce::Rectangle<float> r; float h; bool strip; };
-struct Scale { juce::Point<float> c; float r; bool mini; };
+struct Scale { juce::Point<float> c; float r; bool mini; int ticks = 11; };   /* ticks: one per position of a list knob */
 /* what the static picture is made of (a copy: it is made in the background) */
 struct BgData {
     std::vector<Print> prints;
