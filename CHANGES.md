@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->
+- Fix: a knob turned with the mouse wheel just before the window closes no longer loses its automation in the DAW <!-- no-announce -->
 
 ## 1.8
 - New sound engine: the whole voice is rebuilt after the original's signal path - far more bass, bite and squelch. Patches and projects sound fatter and more resonant than before, so check your levels
