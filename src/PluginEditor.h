@@ -10,6 +10,7 @@
 #include "SectionZoom.h"
 #include "SwtdHelp.h"
 #include "../common/SwtdGrip.h"
+#include "../common/SwtdToggle.h"
 #include "TipsText.h"
 
 namespace ba_ui {
@@ -111,6 +112,7 @@ public:
         return std::abs(dx) < 34 || (ways == 3 ? (dx < 0 && dx > -86) : (dx > 0 && dx < 86));
     }
 private:
+    juce::SharedResourcePointer<swtd::ToggleSheet> sheet;
     int ways;
     juce::uint32 variant;
     int position() const;                        /* 0 up .. ways-1 down */
