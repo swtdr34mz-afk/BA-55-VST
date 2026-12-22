@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- Fix: right click on the two encoders opens the MIDI learn / DAW menu for what they turn right now, instead of moving it. <!-- no-announce -->
+- Fix: turning an encoder writes one clean automation move. <!-- no-announce -->
 
 ## 1.9
 - MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->

@@ -493,9 +493,18 @@ void Encoder::turn(int n)
     if (onTurn) onTurn(n);
     repaint();
 }
-void Encoder::mouseDown(const juce::MouseEvent &e) { lastY = e.getPosition().y; dragged = false; }
+void Encoder::mouseDown(const juce::MouseEvent &e)
+{
+    lastY = e.getPosition().y;
+    dragged = false;
+    menuClick = e.mods.isPopupMenu();
+    auto *p = param ? param() : nullptr;
+    if (!menuClick) { grip.take(p); return; }          /* (one gesture from the press to the release) */
+    if (p != nullptr) swtd::MidiLearn::showMenuFor(*this, p);
+}
 void Encoder::mouseDrag(const juce::MouseEvent &e)
 {
+    if (menuClick) return;
     const int px = e.mods.isShiftDown() ? 24 : 10;
     int dy = lastY - e.getPosition().y;
     if (std::abs(dy) >= px) {
@@ -506,10 +515,13 @@ void Encoder::mouseDrag(const juce::MouseEvent &e)
 }
 void Encoder::mouseUp(const juce::MouseEvent &e)
 {
-    if (!dragged && !e.mods.isPopupMenu() && onPush) onPush();
+    grip.letGo();
+    if (!dragged && !menuClick && !e.mods.isPopupMenu() && onPush) onPush();
+    menuClick = false;
 }
 void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
+    if (auto *p = param ? param() : nullptr) swtd::gestureTouch(this, p);
     wheelRest += w.deltaY * 8.0f;
     int n = (int)wheelRest;
     if (n == 0 && std::abs(w.deltaY) > 0.0f) n = swtd::wheelSteps(this, w), wheelRest = 0.0f;
@@ -926,6 +938,7 @@ void Panel::build()
         e->setName(k ? "BACK/NOTE" : "SELECT/GATE");
         enc[k] = e;
         e->position = [this, k] { return encPosition(k); };
+        e->param = [this, k] { const int p = encParam(k); return p >= 0 ? proc.param(p) : nullptr; };
         if (k) { e->onTurn = [this](int n) { turnBack(n); }; e->onPush = [this] { selected = -1; message("STEP: NONE CHOSEN", "---"); }; }
         else { e->onTurn = [this](int n) { turnSelect(n); }; e->onPush = [this] { if (mode != NORMAL) setMode(NORMAL); }; }
     }
@@ -1324,6 +1337,29 @@ void Panel::turnBack(int n)
 }
 
 /* where the encoders stand: what they set right now (by mode and chosen step), from end to end like a knob */
+int Panel::encParam(int k)
+{
+    if (k == 0) {
+        switch (mode) {
+        case PENV: return -1;
+        case SCALE: return P_ROOT;
+        case ARP: return P_AOCT;
+        case LFO: return P_LSYNC;
+        case RND: return P_RAMT;
+        default: return selected >= 0 ? -1 : (int)P_SHUFFLE;
+        }
+    }
+    switch (mode) {
+    case MOD: case PENV: case TRANSP: return -1;
+    case LAST: return P_LAST;
+    case PLAYMODE: return P_PMODE;
+    case SCALE: return P_SCALE;
+    case ARP: return P_ADIR;
+    case LFO: return P_LSHAPE;
+    case RND: return P_RTGT;
+    default: return selected >= 0 || proc.hostPlaying.load() ? -1 : (int)ba::X_BPM;
+    }
+}
 float Panel::encPosition(int k)
 {
     auto &pt = proc.patch();
