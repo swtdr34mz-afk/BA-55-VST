@@ -9,6 +9,7 @@
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "SwtdHelp.h"
+#include "../common/SwtdGrip.h"
 #include "TipsText.h"
 
 namespace ba_ui {
@@ -77,6 +78,7 @@ public:
     Encoder(float d, juce::uint32 variant) : d(d), variant(variant) {}
     std::function<void(int)> onTurn;
     std::function<void()> onPush;
+    std::function<juce::RangedAudioParameter *()> param;   /* (what it turns right now; null: the chosen step's own value) */
     std::function<float()> position;   /* (0..1: where what it sets stands - it turns like the other knobs, end to end) */
     void refresh();
     void paint(juce::Graphics &) override;
@@ -89,7 +91,8 @@ public:
 private:
     float angle = 0.0f, wheelRest = 0.0f, shown = -1.0f;
     int lastY = 0;
-    bool dragged = false;
+    bool dragged = false, menuClick = false;
+    swtd::Grip grip;
     void turn(int n);
 };
 
@@ -190,6 +193,7 @@ public:
     Mode mode = NORMAL;
     Encoder *enc[2] = { nullptr, nullptr };
     float encPosition(int k);
+    int encParam(int k);
     int transp = 0;                      /* TRANSP: semitones moved since the mode was picked */
     bool shift = false, rec = false;
     int page = 0, selected = -1;                 /* the bar shown (0..3), the step chosen (0..63) */
