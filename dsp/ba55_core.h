@@ -225,6 +225,8 @@ typedef struct {
     int gdln;
     /* (nur im Plugin: WEIGHT hebt die Tiefen des Basses an, EXCITE macht aus ihnen Obertöne, die man auch auf kleinen
        Lautsprechern hört; 0..1) */
+    float hb4[46], sub_lp, bbd_lp2, od_lo, od_hi;   /* (Plugin, ba55_db01.c: 4x -> 2x, SUB, zweite BBD, OVERDRIVE) */
+    int hb4_pos;
     float weight, excite, wt_lp, ex_lo1, ex_lo2, ex_hp, ex_hpx, ex_lp, wt_g, ex_g1, ex_g2, ex_hpc;
     float acc_sw, ex_env;                /* (Plugin: der Accent-Sweep - aufeinanderfolgende Accents laden ihn hoch, wie beim 303) */
     uint32_t steps;              /* (Plugin: die gespielten Steps bisher - fuer den Test der Uhr) */

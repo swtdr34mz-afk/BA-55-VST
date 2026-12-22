@@ -199,6 +199,9 @@ static float lfo_step(ba_engine *e, int c)
     return v;
 }
 
+#ifdef BA_EXTERNAL_DRUMS
+#include "ba55_db01.c"                   /* (Plugin: ein eigener Klangweg, vierfach abgetastet) */
+#else
 /* ---- die Stimme: n Samples, in Stücken zu 8 ---- */
 static void voice_render(ba_engine *e, float *out, int n)
 {
@@ -211,22 +214,6 @@ static void voice_render(ba_engine *e, float *out, int n)
         int j, c = n - i < 8 ? n - i : 8;
         float lfo = lfo_step(e, c), pitch, f1, inc1, inc2, cut, res, r, g = 0.0f, comp = 1.0f, mixg;
         float det = e->u_det, dmix, drate, ddep, dbase, drv = e->u_drive, drv_g, amp_base;
-#ifdef BA_EXTERNAL_DRUMS
-        /* (Plugin: die Regler kommen in Stufen - sie gleiten in ~8 ms, kein Zipper, kein Knistern) */
-        if (!e->s_on) {
-            e->s_cut = e->s1_cut = e->u_cut;
-            e->s_res = e->s1_res = e->u_res;
-            e->s_drv = e->s1_drv = e->u_drive;
-            e->s_on = 1;
-        }
-        {   /* zwei Stufen à 12 ms: auch Automation in großen Blöcken gleitet, keine Treppen */
-            float k = 1.0f - ba_expf(-(float)c / (0.012f * e->sr));
-            e->s1_cut += (e->u_cut - e->s1_cut) * k;  e->s_cut += (e->s1_cut - e->s_cut) * k;
-            e->s1_res += (e->u_res - e->s1_res) * k;  e->s_res += (e->s1_res - e->s_res) * k;
-            e->s1_drv += (e->u_drive - e->s1_drv) * k; e->s_drv += (e->s1_drv - e->s_drv) * k;
-        }
-        drv = e->s_drv;
-#endif
         /* Glide / Slide und PITCH ENV, einmal pro Stück */
         e->pitch = e->pitch_to + (e->pitch - e->pitch_to) * e->glide_coef;
         e->pe *= e->pe_coef;
@@ -240,21 +227,10 @@ static void voice_render(ba_engine *e, float *out, int n)
         drate = 0.3f * ba_exp2(det * 7.0f);
         ddep = (0.0015f + det * 0.002f) * srs;
         dbase = 0.005f * srs;
-#ifdef BA_EXTERNAL_DRUMS
-        /* (Plugin: der SUB drückt den Grundton weniger weg - mehr Fundament) */
-        mixg = 0.52f / (1.0f + 0.38f * e->u_sub + 0.35f * e->u_noise + 0.5f * dmix);
-#else
         mixg = 0.52f / (1.0f + 0.55f * e->u_sub + 0.35f * e->u_noise + 0.5f * dmix);
-#endif
         /* das Filter: Cutoff, Hüllkurve, ACCENT, MOD-Spur, LFO */
-#ifdef BA_EXTERNAL_DRUMS
-        /* (Plugin: ACCENT beißt mehr - das Acid-Quietschen) */
-        cut = e->s_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.45f;
-        res = ba_clamp(e->s_res + e->acc * 0.07f, 0.0f, 1.0f);
-#else
         cut = e->u_cut + e->mod_cut + lfo * e->u_lfolvl + e->acc * 0.35f;
         res = ba_clamp(e->u_res + e->acc * 0.04f, 0.0f, 1.0f);
-#endif
         r = 1.0f - 0.99f * res * (2.0f - res);
         amp_base = 1.0f + e->acc * 0.4f;     /* ACCENT: der VCA öffnet etwas weiter */
         drv_g = 1.0f + drv * drv * 14.0f;
@@ -268,22 +244,14 @@ static void voice_render(ba_engine *e, float *out, int n)
             if (e->u_vrel < 0.0f)
                 e->venv = 1.0f;
             else if (e->gate)
-#ifdef BA_EXTERNAL_DRUMS
-                e->venv += (1.0f - e->venv) * 0.15f;   /* (Plugin: ~0,15 ms Anstieg - die Note sitzt auf dem Raster) */
-#else
                 e->venv += (1.0f - e->venv) * 0.03f;   /* ~1 ms Anstieg, gegen Knacksen */
-#endif
             else {
                 e->venv *= e->vrel_coef;
                 if (e->venv < 1e-6f)
                     e->venv = 0.0f;
             }
             if (!(j & 1)) {
-#ifdef BA_EXTERNAL_DRUMS
-                float fc = 20.0f * ba_exp2(cut + e->fenv * (e->u_fdep + e->acc * 1.5f));
-#else
                 float fc = 20.0f * ba_exp2(cut + e->fenv * (e->u_fdep + e->acc * 1.2f));
-#endif
                 fc = ba_clamp(fc, 15.0f, fmax);
                 g = svf_g(fc * inv);
                 comp = 1.0f + (1.0f - r) * (e->bp ? 0.6f : 0.3f);
@@ -309,75 +277,18 @@ static void voice_render(ba_engine *e, float *out, int n)
                     e->bbd_w = (e->bbd_w + 1) & (BA_BBD_N - 1);
                 }
                 v += square(ph2, ba_clamp(inc2, 1e-6f, 0.5f)) * e->u_sub * 0.95f + nz * e->u_noise;
-#ifdef BA_EXTERNAL_DRUMS
-                /* (Plugin: das Filter arbeitet leiser, damit die Resonanz Platz hat zu steigen - erst ganz oben
-                   sättigt sie und kreischt; vorher drückte die Sättigung jede Resonanzspitze platt) */
-                {   /* nur ganz oben am RESONANCE-Regler (ab ~85 %) arbeitet das Filter leiser, damit die Resonanz
-                       steigen kann - darunter klingt alles wie bisher (auch alle Presets); mäßig, gehörschonend */
-                    float xr = ba_clamp((res - 0.84f) / 0.16f, 0.0f, 1.0f), sin = 1.0f - 0.7f * xr * xr;
-                    float xin = (v * mixg * comp * 1.4f) * sin;
-                    if (drv > 0.002f)   /* (DRIVE zur Hälfte vor dem Filter: die Resonanz entsteht nach der Verzerrung und
-                                           bleibt - danach hatte die Sättigung den Peak plattgedrückt) */
-                        { const float G = 1.0f + drv_g * 0.6f;   /* (auf gleiche Höhe zurück: lauter ins Filter würde seine Sättigung den Peak wieder plätten) */
-                          xin = xin * (1.0f - drv) + ba_soft(xin * G) / ba_soft(G) * drv; }
-                    {   /* (driven, the wave is nearly square: far more energy at the same peak - it filled the
-                           filter's saturating states and pressed the resonance flat. So it goes in quieter and is
-                           made up after the filter: the resonance keeps its room) */
-                        const float hr = 1.0f + 1.5f * drv;
-                        y = svf_run(&e->vcf, xin / hr + 1e-9f, g, r, e->bp) * (hr / (1.0f + 0.35f * drv)) * ((1.0f - 0.25f * xr) / sin);   /* (and as loud as before) */
-                    }
-                }
-#else
                 y = svf_run(&e->vcf, v * mixg * comp * 1.4f + 1e-9f, g, r, e->bp);
-#endif
                 if (!sub)
                     ya = y;
             }
             if (os == 2)
                 y = hb_push(e, ya, y);
             if (drv > 0.002f) {          /* OVERDRIVE: vom trockenen Klang zur Übersteuerung überblenden */
-#ifdef BA_EXTERNAL_DRUMS
-                float od = ba_soft(y * (1.0f + (drv_g - 1.0f) * 0.35f) * 2.2f + 0.15f) - ba_soft(0.15f);   /* (gentler
-                                   than the FM-1's: fully squared it buried the resonance under its own harmonics) */
-#else
                 float od = ba_soft(y * drv_g * 2.2f + 0.15f) - ba_soft(0.15f);
-#endif
-#ifdef BA_EXTERNAL_DRUMS
-                const float dp = drv * 0.3f;   /* (Plugin: nach dem Filter nur noch ein Teil - der Rest sitzt davor) */
-                y = (y * (1.0f - dp) + od * dp * 0.62f)   /* (und so laut wie vorher - nur oben am RESONANCE-Regler
-                                                              nicht, dort ist sie schon lauter) */
-                    * (1.0f + 0.25f * drv * (1.0f - ba_clamp((res - 0.84f) / 0.16f, 0.0f, 1.0f)));
-#else
                 y = y * (1.0f - drv) + od * drv * 0.62f;
-#endif
             }
             amp = e->venv * amp_base;
             y *= amp;
-#ifdef BA_EXTERNAL_DRUMS
-            if (e->weight > 0.001f || e->excite > 0.001f) {
-                /* WEIGHT: eine Kuhschwanz-Anhebung unter ~90 Hz (bis ~+8 dB), etwas leiser gegengeregelt */
-                float k = e->weight * 1.6f, lo, h;
-                e->wt_lp += (y - e->wt_lp) * e->wt_g;
-                y = (y + e->wt_lp * k) / (1.0f + 0.2f * k);
-                /* EXCITE: die Tiefen (unter ~120 Hz) sättigen, nur die neuen Obertöne (~180-900 Hz) dazu */
-                e->ex_lo1 += (y - e->ex_lo1) * e->ex_g1;
-                e->ex_lo2 += (e->ex_lo1 - e->ex_lo2) * e->ex_g1;
-                /* (die Tiefen vor dem Sättigen auf gleiche Höhe gebracht: es entstehen Obertöne, wie laut der Bass
-                   auch ist - vorher war ein leiser Bass fast linear und EXCITE tat kaum etwas) */
-                e->ex_env += (ba_abs(e->ex_lo2) - e->ex_env) * e->ex_g1 * 0.25f;
-                {   /* nur Obertöne, kein zweiter Grundton: Tschebyscheff-Polynome der normierten Tiefen geben die
-                       2., 3. und 4. Harmonische (Oktave, Quinte darüber, zwei Oktaven) */
-                    float x = ba_clamp(e->ex_lo2 / (1.57f * e->ex_env + 1e-4f), -1.0f, 1.0f), x2 = x * x;
-                    lo = x;
-                    h = (0.7f * (2.0f * x2 - 1.0f) + 0.55f * x * (4.0f * x2 - 3.0f) + 0.35f * (8.0f * x2 * x2 - 8.0f * x2 + 1.0f)) * e->ex_env;
-                }
-                e->ex_hp = e->ex_hpc * (e->ex_hp + h - e->ex_hpx);
-                e->ex_hpx = h;
-                e->ex_lp += (e->ex_hp - e->ex_lp) * e->ex_g2;
-                y += e->ex_lp * e->excite * 3.0f;
-                (void)lo;
-            }
-#endif
             {   /* DC-Blocker */
                 float d = y - e->dc_x + 0.995f * e->dc_y;
                 e->dc_x = y;
@@ -389,3 +300,4 @@ static void voice_render(ba_engine *e, float *out, int n)
         e->cut_hz = 20.0f * ba_exp2(ba_clamp(cut + e->fenv * e->u_fdep, 0.0f, 10.0f));
     }
 }
+#endif
