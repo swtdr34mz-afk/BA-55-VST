@@ -220,6 +220,9 @@ static void advance(ba_engine *e)
     int len = ba_seq_len(e), note;
     float sl = step_len(e);
     e->cur = next_step(e, len);
+#ifdef BA_EXTERNAL_DRUMS
+    e->steps++;
+#endif
     st = &e->pt->seq[e->cur];
     if (!step_plays(e, st)) {
         if (e->tie_hold)

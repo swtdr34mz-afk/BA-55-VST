@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fix: when the DAW loops, the first step no longer plays twice. <!-- no-announce -->
 
 ## 1.6
 - With LFO SYNC on BPM, the LFO RATE shows its note value (1/4, 1/8 ...) instead of Hz. <!-- no-announce -->

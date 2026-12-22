@@ -7,6 +7,7 @@
  * SHUFFLE), on its own clock (PLAY on the panel) while the host is stopped. MIDI notes play the voice; while the
  * sequencer runs they transpose the pattern, as on the hardware. */
 #pragma once
+#include "HostClock.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
 #include <atomic>
@@ -92,6 +93,8 @@ public:
     std::atomic<juce::uint32> midiNoteCount{0};
     std::atomic<float> uiScale{0.0f};            /* 0: not set yet */
 
+    uint32_t stepsNum() const { return eng->steps; }   /* the steps played so far (for the clock's test) */
+
 private:
     std::unique_ptr<ba_engine> eng;
     std::unique_ptr<LxrGroove> lxr;   /* (the GROOVE's drums: the LXR engine) */
@@ -110,6 +113,7 @@ private:
     void renderTo(int64_t upto);
 
     /* the host's clock: its sixteenths shuffled, six ticks each */
+    HostClock clock;                             /* (the DAW's position without its rounding) */
     bool wasHostPlaying = false, startAtTick = false;
     std::vector<int> keys;                       /* (the host's MIDI keys held: they transpose the pattern from its first step) */
     int64_t nextTick = 0;                        /* the next tick to send (24 a beat) */
