@@ -607,10 +607,40 @@ int main()
         check(forward && worst < 0.02f, "knobs: the line turns with the value, never back");
     }
     {
+        /* the filter itself (a held saw C2, cutoff ~800 Hz, no envelope): RESONANCE lifts the overtone at the cutoff all
+           along its travel and the lowpass keeps its bass. (The old filter saturated its memory at every sample: a leak -
+           the knob did next to nothing up to 118 and low cutoffs lost up to 12 dB of the lows) */
+        static float x[88200];
+        auto tone = [](int wave, int cut, int res, int drive, int sub) {
+            static ba_engine e; static ba_patch p;
+            ba_patch_init(&p);
+            p.p[P_WAVE] = (uint8_t)wave; p.p[P_SUB] = (uint8_t)sub; p.p[P_DRIVE] = (uint8_t)drive; p.p[P_CUTOFF] = (uint8_t)cut;
+            p.p[P_RESON] = (uint8_t)res; p.p[P_FDEPTH] = 0; p.p[P_VREL] = 127;
+            ba_init(&e, 44100.0f, &p); ba_note_on(&e, 36, 100);
+            float L[256], R[256];
+            for (int t = 0; t + 256 <= 88200; t += 256) { ba_render(&e, L, R, 256); std::memcpy(x + t, L, sizeof L); }
+        };
+        auto level = [](double f) {
+            double re = 0, im = 0;
+            for (int i = 0; i < 43000; ++i) { const double w = 0.5 - 0.5 * std::cos(6.2831853 * i / 43000.0), a = 6.283185307 * f * i / 44100.0; re += x[44100 + i] * w * std::cos(a); im += x[44100 + i] * w * std::sin(a); }
+            return 10.0 * std::log10((re * re + im * im) * 16.0 / 43000.0 / 43000.0 + 1e-12);
+        };
+        const double f = 65.406;
+        double top[4], low[4]; const int rs[4] = { 0, 70, 100, 118 };
+        for (int i = 0; i < 4; ++i) { tone(64, 67, rs[i], 0, 0); low[i] = level(f); top[i] = -99; for (int h = 10; h <= 14; ++h) top[i] = std::max(top[i], level(f * h)); }
+        std::printf("    resonance: overtone at the cutoff %.0f %.0f %.0f %.0f dB, the bass %.1f .. %.1f dB\n", top[0], top[1], top[2], top[3], low[0], low[3]);
+        check(top[1] > top[0] + 5 && top[2] > top[1] + 3 && top[3] > top[2] + 2, "RESONANCE: rises along the whole knob");
+        check(std::abs(low[3] - low[0]) < 1.5, "RESONANCE: the lowpass keeps its bass");
+        tone(64, 45, 60, 0, 0); const double b0 = level(f);
+        tone(64, 45, 60, 0, 127); const double b1 = level(f), sb = level(f * 0.5);
+        std::printf("    SUB full: root %.1f -> %.1f dB, an octave down %.1f dB\n", b0, b1, sb);
+        check(b1 > b0 - 4.5 && sb > b0 + 2, "SUB: adds an octave below, the root stays");
+    }
+    {
         /* DRIVE keeps the resonance (it squashed the peak: the overdrive sat only after the filter) */
         const double s0 = squelchShare(0.0f), s1 = squelchShare(127.0f);
         std::printf("    squelch: DRIVE 0 %.2f, full %.2f\n", s0, s1);
-        check(s1 > s0 * 0.9, "DRIVE: the resonance stays when driven");
+        check(s0 > 0.35 && s1 > 0.36, "DRIVE: the resonance stays when driven");   /* (0.35 was the best of the old filter, undriven) */
     }
     {
         /* a groove built by hand with the pattern 16 steps long (LAST): only what was built plays - the style's old
@@ -641,7 +671,7 @@ int main()
         };
         const double d = rms(126) - rms(0);
         std::printf("    DRIVE full: %+.1f dB\n", d);
-        check(d > 4.2, "DRIVE: driven not weaker than before");
+        check(d > 3.5, "DRIVE: driven clearly louder than clean");   /* (the clean sound itself is ~2 dB louder since the new filter) */
     }
     {
         /* ear guard: the shrillest setting (noise, cutoff, resonance and drive all the way up) - the part above ~5 kHz
