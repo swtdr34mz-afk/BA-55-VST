@@ -7,6 +7,7 @@
 - STUDIO view (PR #11, src/Studio.cpp): piano roll over 64 steps, lanes ACCENT/SLIDE/GATE/MOD/P.ENV/CHANCE, length
   ruler, the GROOVE's drums; opened by STUDIO in the PATCH section. Tests in tools/ba_ui_test.cpp.
 - Resonance: bite only at the top of the knob, factory patches as before; ear guard above ~5 kHz (1.0.7/1.0.8).
+- 22.12.2026: the DAW's position goes through `src/HostClock.h` (every block starts where the last one ended; loops followed).
 
 ## Open
 - The homepage manual does not describe the STUDIO view yet.

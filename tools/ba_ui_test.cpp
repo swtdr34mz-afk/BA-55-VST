@@ -336,12 +336,44 @@ int main()
         check(worst < 0.01, "from the first step after a start: the host's exact tempo");
     }
     {
+        /* the DAW's clock as DAWs really tell it (exact, rounded to ticks, a float, jittering) and a one-bar loop going
+           round inside a block: every step plays once */
+        int bad = 0, runs = 0;
+        for (int host = 0; host < 5; ++host)
+            for (int blk : { 64, 441, 512, 1024 })
+                for (double bpm : { 120.0, 125.0, 133.7 }) {
+                    BaProcessor proc;
+                    proc.setCurrentProgram(0);
+                    proc.setValue(P_LAST, 15.0f);
+                    proc.setRateAndBufferSizeDetails(48000.0, blk);
+                    proc.prepareToPlay(48000.0, blk);
+                    Head head; head.bpm = bpm; head.playing = true; proc.setPlayHead(&head);
+                    juce::AudioBuffer<float> buf(2, blk); juce::MidiBuffer midi; juce::Random rnd(3);
+                    double at = 0.0, all = 0.0;
+                    const uint32_t n0 = proc.stepsNum();
+                    while (all < 31.6) {
+                        head.ppq = host == 1 ? std::round(at * 960.0) / 960.0 : host == 2 ? (double)(float)at : host == 3 ? std::max(0.0, at + (rnd.nextDouble() - 0.5) * 0.002) : at;
+                        buf.clear(); proc.processBlock(buf, midi);
+                        const double len = bpm / 60.0 * blk / 48000.0;
+                        at += len, all += len;
+                        if (host == 4 && at >= 4.0 - 1e-9) at = std::max(0.0, at - 4.0);
+                    }
+                    const int got = (int)(proc.stepsNum() - n0), want = (int)std::ceil(all * 4.0 - 1e-9);
+                    ++runs;
+                    if (got != want) { ++bad; std::printf("    host %d block %d bpm %.1f: %d steps for %d\n", host, blk, bpm, got, want); }
+                    proc.setPlayHead(nullptr);
+                }
+        std::printf("    the clock: %d of %d runs wrong\n", bad, runs);
+        check(bad == 0, "every step once on a DAW's clock, loops included");
+    }
+    {
         /* the reported case: the DAW loops (back to the start every bar or two) - the GROOVE stuttered at the jump
            (a double hit) and ran a sixteenth late from then on; every pass must hit like the first */
         BaProcessor proc;
         proc.setCurrentProgram(0);
         for (auto &s : proc.patch().seq) s.gate = 0;
         proc.setValue(ba::G_ON, 1.0f);
+        proc.setRateAndBufferSizeDetails(48000.0, 128);   /* (as a host does: the plugin asks for its rate) */
         proc.prepareToPlay(48000.0, 128);
         Head head; head.bpm = 130.0; proc.setPlayHead(&head);
         run(proc, 20, 128, &head);

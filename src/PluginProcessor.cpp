@@ -249,11 +249,12 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     /* the host's transport */
     bool hp = false;
     double ppq = 0.0, bpm = 120.0;
+    bool tells = false;
     if (auto *ph = getPlayHead())
         if (auto info = ph->getPosition()) {
             hp = info->getIsPlaying();
             if (auto b = info->getBpm()) bpm = juce::jlimit(20.0, 400.0, *b);
-            if (auto q = info->getPpqPosition()) ppq = *q;
+            if (auto q = info->getPpqPosition()) ppq = *q, tells = true;
         }
     if (value(ba::X_SEQ) < 0.5f) hp = false;     /* SEQ off: the DAW's start leaves the sequencer alone, MIDI plays the voice */
     e->host_bpm = hp ? (float)bpm : 0.0f;    /* the sequencer's tempo: the host's own, from the first step on */
@@ -267,9 +268,25 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     auto at = [&](double h) { return (int64_t)std::floor(pos + r * h) + LAT; };   /* host sample -> engine sample */
     if (hp) {
         const float sw = value(P_SHUFFLE) / 127.0f * 0.5f;
-        const double dq = bpm / 60.0 / fs, q1 = ppq + dq * N;
-        const bool jumped = wasHostPlaying && (ppq < tickBeat(nextTick - 1, sw) - 0.05 || ppq > tickBeat(nextTick, sw) + 0.5);
-        if (!wasHostPlaying || jumped) {         /* (started, or the host jumped: the pattern from its start) */
+        clock.block(tells, ppq, bpm / 60.0 / fs * N, N / (0.05 * fs));
+        ppq = clock.from;
+        const double q1 = clock.to, dq = juce::jmax(1.0e-12, (q1 - ppq) / juce::jmax(1, N));
+        bool start = !wasHostPlaying || clock.jumped;
+        if (wasHostPlaying && clock.lap > 0.0) {
+            /* the DAW's loop went round inside the last block, and that block played the loop's first step already: it
+               does not start again (a double hit); the pattern and the GROOVE count on from there */
+            const double s16 = std::floor(ppq * 4.0 + 1e-6), laps = clock.lap * 4.0;
+            const int64_t nt = nextTick - (int64_t)std::llround(laps * 6.0), first = (int64_t)s16 * 6;
+            const int len = ba_seq_len(e), done = nt > first ? (int)((nt - first + 5) / 6) : 0;   /* its steps played */
+            if (done > 0 && std::abs(laps - std::round(laps)) < 1e-6 && e->running && !startAtTick
+                && ba_list_index(P_PMODE, pt.p[P_PMODE]) == PM_FWD && e->cur == (done - 1) % len) {
+                nextTick = nt;
+                e->loops = 0;
+                e->g_step = done - 1;
+                start = false;
+            }
+        }
+        if (start) {                             /* (started, or the host jumped: the pattern from its start) */
             ba_play(e, 0);
             startAtTick = true;
             tickAt.clear();                      /* (ticks still waiting from before the jump: gone, or they ran early) */
@@ -287,6 +304,7 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         }
         bpmNow.store((float)bpm);
     } else {
+        clock.stop();
         if (wasHostPlaying)
             ba_play(e, 0);
         switch (playReq.exchange(0)) {
