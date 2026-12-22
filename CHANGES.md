@@ -1,7 +1,9 @@
 # Changes
 
 ## Unreleased
-- [minor] New sound engine: the whole voice is rebuilt after the original's signal path - far more bass, bite and squelch. Patches and projects sound fatter and more resonant than before, so check your levels
+
+## 1.8
+- New sound engine: the whole voice is rebuilt after the original's signal path - far more bass, bite and squelch. Patches and projects sound fatter and more resonant than before, so check your levels
 - RESONANCE works along the whole knob now, from creamy to screaming to self-oscillation, and the lowpass keeps its bass (the old filter leaked: the knob did next to nothing until the very top and low cutoffs lost up to 12 dB of the lows)
 - SUB adds weight below instead of pushing the root note away, and opens up in tone as you turn it
 - DETUNE: two analog-style delay lines moving against each other, from a slow swarm to FM madness
