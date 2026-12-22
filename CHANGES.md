@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 2.0
 - Fix: right click on the two encoders opens the MIDI learn / DAW menu for what they turn right now, instead of moving it. <!-- no-announce -->
 - Fix: turning an encoder writes one clean automation move. <!-- no-announce -->
 
