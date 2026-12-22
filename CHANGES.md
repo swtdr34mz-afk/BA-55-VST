@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.7
 - Fix: when the DAW loops, the first step no longer plays twice. <!-- no-announce -->
 
 ## 1.6
