@@ -14,7 +14,6 @@
 #include <map>
 #include <set>
 #include <atomic>
-#include "Toggle.h"
 
 using namespace ba_ui;
 using juce::Colour;
@@ -300,15 +299,9 @@ std::map<juce::String, juce::Image> &pictureCache() { static std::map<juce::Stri
    them when they are there */
 static juce::ThreadPool *pool = nullptr;      /* (made with the first window, ended with the last: no threads in statics) */
 static juce::ThreadPool &picturePool() { if (pool == nullptr) pool = new juce::ThreadPool(2); return *pool; }
-static juce::CriticalSection &toggleLock() { static juce::CriticalSection c; return c; }
-static std::set<juce::String> &togglesQueued() { static std::set<juce::String> s; return s; }
 void releasePool()
 {
     if (pool != nullptr) { pool->removeAllJobs(true, 10000); delete pool; pool = nullptr; }
-    /* (jobs not run yet are gone with the pool: the toggles queue theirs again with the next window - they vanished
-       for good after the window was closed and opened quickly, e.g. on minimising the DAW) */
-    const juce::ScopedLock sl(toggleLock());
-    togglesQueued().clear();
 }
 static juce::Image *backgroundCache = nullptr;
 static std::atomic<bool> backgroundReady{ false }, backgroundStarted{ false };
@@ -545,45 +538,8 @@ void Toggle::setPosition(int pos)
 }
 void Toggle::paint(juce::Graphics &g)
 {
-    /* SOLARIUM-23A's toggles (the standard): traced chrome, 40 x 54 units, drawn at 4.4; traced in the background (every
-       position at once), the one shown until the new position is there */
-    const float u = 4.4f, px = pixelsPerUnit(g);
-    const int q = juce::jmax(1, (int)std::lround(u * px * 256.0f));
-    const int pos = position(), var = (int)(variant % 3u);
-    auto &lock = toggleLock();
-    auto &queued = togglesQueued();
-    auto key = [&](int p) { return "t/" + juce::String(q) + "/" + juce::String(p) + "/" + juce::String(ways) + "/" + juce::String(var); };
-    juce::Image pic;
-    {
-        const juce::ScopedLock sl(lock);
-        auto &cache = pictureCache();
-        auto it = cache.find(key(pos));
-        if (it != cache.end()) pic = it->second = onCard(it->second);
-        const juce::String base = key(-1);
-        if (!queued.count(base)) {
-            queued.insert(base);
-            for (int p = 0; p < ways; ++p) {
-                const juce::String k = key(p);
-                if (cache.count(k)) continue;
-                const int w = ways, qq = q, vv = var;
-                picturePool().addJob([k, p, w, qq, vv] {
-                    auto im = tg::renderToggle((float)qq / 256.0f, p, w, vv, FACE);
-                    const juce::ScopedLock sl2(toggleLock());
-                    pictureCache()[k] = im;
-                    pictureGeneration().fetch_add(1);
-                });
-            }
-        }
-    }
-    if (!pic.isValid()) {   /* (its position not made yet: made now - a switch always shows where it is) */
-        pic = tg::renderToggle((float)q / 256.0f, pos, ways, var, FACE);
-        const juce::ScopedLock sl(lock);
-        pictureCache()[key(pos)] = pic;
-    }
-    if (!pic.isValid()) return;
-    auto c = getLocalBounds().toFloat().getCentre();
-    g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
-    g.drawImage(pic, juce::Rectangle<float>(c.x - 20.0f * u, c.y - 27.0f * u, 40.0f * u, 54.0f * u));
+    sheet->load(BinaryData::togglechrome_png, BinaryData::togglechrome_pngSize);
+    sheet->draw(g, getLocalBounds().toFloat().getCentre(), 3.7f, swtd::ToggleSheet::way(position(), ways, true), (int)(variant % 4u));
 }
 void Toggle::mouseDown(const juce::MouseEvent &e)
 {

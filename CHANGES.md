@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->
 
 ## 2.0
 - Fix: right click on the two encoders opens the MIDI learn / DAW menu for what they turn right now, instead of moving it. <!-- no-announce -->

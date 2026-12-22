@@ -68,7 +68,7 @@ juce_add_plugin(BA55
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "BA-55 uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
-set(BA_DATA fonts/Michroma-Regular.ttf fonts/FiraSans-SemiBold.ttf fonts/Monoton-Regular.ttf res/swtdr34mz-tag.png)
+set(BA_DATA fonts/Michroma-Regular.ttf fonts/FiraSans-SemiBold.ttf fonts/Monoton-Regular.ttf res/swtdr34mz-tag.png common/toggle/toggle-chrome.png)
 juce_add_binary_data(BAData SOURCES ${BA_DATA})
 # the GROOVE's drums: the LXR engine of OpenElixir-02 v1.4 (lxr/, GPL-3.0), its own C files built for a computer
 file(GLOB LXR_SOURCES lxr/src/DSPAudio/*.c lxr/src/MIDI/*.c)
@@ -84,7 +84,7 @@ elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
 else()
     set_source_files_properties(${LXR_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-fno-strict-aliasing;-include;${LXR_HAL}")
 endif()
-set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Toggle.cpp src/Studio.cpp src/LxrGroove.cpp
+set(BA_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/Params.cpp src/Art.cpp src/Studio.cpp src/LxrGroove.cpp
     dsp/ba55_core.c ${LXR_SOURCES})
 set(BA_DEFS LXR_HOST=1 BA_EXTERNAL_DRUMS=1 _USE_MATH_DEFINES=1)
 
