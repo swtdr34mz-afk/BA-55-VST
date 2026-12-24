@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 2.4
 - VOLUME is smooth now while you turn or automate it, no more small steps <!-- no-announce -->
 
 ## 2.3
