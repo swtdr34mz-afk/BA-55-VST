@@ -14,6 +14,7 @@
 #include <map>
 #include <set>
 #include <atomic>
+#include "../common/SwtdPicture.h"
 
 using namespace ba_ui;
 using juce::Colour;
@@ -568,7 +569,7 @@ PadPics renderPad(float capD, float margin, float px)
 {
     const float S = capD + margin * 2.0f;
     const int N = juce::jmax(8, (int)std::ceil(S * px));
-    PadPics p{ juce::Image(juce::Image::ARGB, N, N, true), juce::Image(juce::Image::ARGB, N, N, true), juce::Image(juce::Image::ARGB, N, N, true) };
+    PadPics p{ swtd::picture(juce::Image::ARGB, N, N, true), swtd::picture(juce::Image::ARGB, N, N, true), swtd::picture(juce::Image::ARGB, N, N, true) };
     juce::Image::BitmapData bb(p.body, juce::Image::BitmapData::writeOnly), gb(p.glow, juce::Image::BitmapData::writeOnly), sb(p.gloss, juce::Image::BitmapData::writeOnly);
     const float Rc = capD * 0.5f, Rh = Rc + 0.9f, c = (float)N / px * 0.5f, eps = 0.3f / px;
     auto height = [&](float x, float y) {
@@ -794,7 +795,7 @@ void DotDisplay::paint(juce::Graphics &g)
 Panel::Panel(BaProcessor &p) : proc(p)
 {
     setSize(W, H);
-    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     build();
     midiSeen = proc.midiNoteCount.load();
     startBackground();

@@ -12,6 +12,7 @@
 #include "../common/SwtdGrip.h"
 #include "../common/SwtdToggle.h"
 #include "TipsText.h"
+#include "../common/SwtdPicture.h"
 
 namespace ba_ui {
 /* (tools) wait until every picture made in the background is there */
@@ -264,5 +265,6 @@ private:
     swtd::Tips tips { this, "ba-55-vst", kTips };
     swtd::ValueEntry values { this, tips };
     swtd::HelpButton help { "ba-55-vst" };
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BaEditor)
 };
