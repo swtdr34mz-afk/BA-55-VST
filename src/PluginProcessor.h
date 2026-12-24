@@ -129,7 +129,7 @@ private:
     int previewLeft = 0;
     float limGain = 1.0f, dcX[2] = {}, dcY[2] = {};
     float hfLp[2] = {}, hfEnv = 0.0f, hfGain = 1.0f;   /* (ear guard: loud shrill highs above ~5 kHz are turned down) */
-    float vol = 1.0f;
+    float vol = 1.0f, volNow = 1.0f, volK = 1.0f;
     void applyParams();
     void resetEngine();
 

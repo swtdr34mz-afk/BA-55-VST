@@ -52,6 +52,8 @@ void BaProcessor::prepareToPlay(double sampleRate, int)
     tickAt.reserve(256);
     setLatencySamples(juce::roundToInt((LAT + ba::Resampler::HALF) * sampleRate / ER));   /* (the read is centred HALF behind pos) */
     limGain = 1.0f;
+    volNow = vol = value(ba::X_VOLUME) / 100.0f;
+    volK = 1.0f - std::exp(-1.0f / (0.015f * (float)sampleRate));
 }
 
 void BaProcessor::setValue(int p, float v)
@@ -376,7 +378,8 @@ void BaProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
     float *outL = buffer.getWritePointer(0), *outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
     float pk = 0.0f;
     for (int i = 0; i < N; ++i) {
-        float x[2] = { rs.read(0, pos) * vol, rs.read(1, pos) * vol };
+        volNow += (vol - volNow) * volK;                 /* (VOLUME glides: no steps) */
+        float x[2] = { rs.read(0, pos) * volNow, rs.read(1, pos) * volNow };
         for (int c = 0; c < 2; ++c) {
             const float y = x[c] - dcX[c] + dcR * dcY[c];
             dcX[c] = x[c];
